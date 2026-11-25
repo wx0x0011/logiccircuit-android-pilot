@@ -3,7 +3,7 @@
   "upstream_commit": "aec3418df0e5028ce9cb8fd947f2d21a3b058a5f",
   "upstream_license_path": "Sources/License.txt",
   "upstream_license": "Apache-2.0",
-  "validation_status": "Source hashes and declared source changes checked; C# compilation and runtime tests NOT executed.",
+  "validation_status": "Each listed upstream blob was checked against the Git tree of the pinned commit. local_sha256 refers to the packaged file bytes. See VALIDATION.md for build and runtime results.",
   "files": [
     {
       "upstream_path": "Sources/LogicCircuit/Function/State.cs",
@@ -32,8 +32,8 @@
       "upstream_sha256": "ebec1720b7323065cfe30c45f5056fca1f17901779d760121037080ac22fb3fc",
       "upstream_bytes": 9733,
       "local_path": "src/LogicCircuit.Core/Upstream/CircuitState.cs",
-      "local_sha256": "8b354ee99ee664272ce875dbe09c4bcd82f34c6752742373ce829057b52ed02f",
-      "changes": "Replaced FunctionProbe with the UI-free Probe base type in registration/list APIs; added provenance header; normalized UTF-8 BOM and line endings. Evaluation and DirtyList algorithms unchanged."
+      "local_sha256": "f5a92d942925529f4813d4e57d3aca812e5c13c5196895bddb9eff312e1492ac",
+      "changes": "UI-independent Probe registration; optional Evaluate(bool, long) limit on state-changing propagation steps. The existing entry point delegates with long.MaxValue. Added origin header and normalized encoding and line endings."
     },
     {
       "upstream_path": "Sources/LogicCircuit/Function/FunctionAnd.cs",
@@ -114,6 +114,532 @@
       "local_path": "src/LogicCircuit.Core/Upstream/CircuitException.cs",
       "local_sha256": "10133ecbf20afe2c49b70c6df3655f1ac2825604feba6f8e55b5b8effb3422e9",
       "changes": "Added provenance header; normalized UTF-8 BOM and line endings. Algorithm unchanged."
+    }
+  ],
+  "fixtures": [
+    {
+      "upstream_path": "Sources/LogicCircuit.UnitTest/Properties/Digital Clock.CircuitProject",
+      "upstream_blob_sha1": "9f32e06d93d8ebed55ead29caf38386fa501ab00",
+      "upstream_sha256": "5eb00b0bf3a1a3bf125b7dd009a9bd2d4a1e98fd024903cf3754a3c57257120b",
+      "upstream_bytes": 364195,
+      "local_path": "src/LogicCircuit.Android/Assets/Examples/digital-clock.CircuitProject",
+      "local_sha256": "5eb00b0bf3a1a3bf125b7dd009a9bd2d4a1e98fd024903cf3754a3c57257120b",
+      "changes": "Example renamed for Android asset packaging; content retained byte for byte."
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit.UnitTest/Properties/IntegerCalculator.CircuitProject",
+      "upstream_blob_sha1": "b2f4e916d41fa7c0c9004f1f4827da5c51dfea02",
+      "upstream_sha256": "ef8e7992eb6d540103257bca94513cbbaf5fe54c155949a7f5e60a646c56cb94",
+      "upstream_bytes": 819608,
+      "local_path": "src/LogicCircuit.Android/Assets/Examples/integer-calculator.CircuitProject",
+      "local_sha256": "ef8e7992eb6d540103257bca94513cbbaf5fe54c155949a7f5e60a646c56cb94",
+      "changes": "Example renamed for Android asset packaging; content retained byte for byte."
+    }
+  ],
+  "portable_implementations": [
+    {
+      "area": "File format, schema defaults and migration",
+      "scope": "New XElement-backed editor, mutations and legacy transformations for Android.",
+      "local_files": [
+        {
+          "local_path": "src/LogicCircuit.Core/Editor/Document.cs",
+          "local_sha256": "068e6854a73e337acf096cfab7283cd63f6c150900e7a785173f5b76ff9b79de"
+        },
+        {
+          "local_path": "src/LogicCircuit.Core/Editor/DocumentLegacy.cs",
+          "local_sha256": "2b1f58d7ce0dceb07d820fd78dbc30d862b876708b1032130e74f2316a545909"
+        },
+        {
+          "local_path": "src/LogicCircuit.Core/Editor/DocumentSheet.cs",
+          "local_sha256": "d04b7ee621100b0e8be68143ffbfb0594a07930d952a60f5a5fc365a69369b0a"
+        },
+        {
+          "local_path": "src/LogicCircuit.Core/Editor/DocumentSelection.cs",
+          "local_sha256": "d6fea1849f0e7ce31caeeebcc96f0e68398e1e49290987897488e6d7947246cb"
+        }
+      ],
+      "upstream_references": [
+        "Sources/LogicCircuit/CircuitProject/CircuitProject.LoadRecords.cs",
+        "Sources/LogicCircuit/CircuitProject/CircuitProject.cs",
+        "Sources/LogicCircuit/Schema/CircuitProject.xml",
+        "Sources/LogicCircuit/Schema/ConvertFrom.1.0.0.2.xslt",
+        "Sources/LogicCircuit/Schema/ConvertFrom.1.0.0.3.xslt",
+        "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.1.xslt",
+        "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.10.xslt",
+        "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.11.xslt",
+        "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.12.xslt",
+        "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.13.xslt",
+        "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.14.xslt",
+        "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.2.xslt",
+        "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.3.xslt",
+        "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.4.xslt",
+        "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.5.xslt",
+        "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.6.xslt",
+        "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.7.xslt",
+        "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.8.xslt",
+        "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.9.xslt"
+      ]
+    },
+    {
+      "area": "Grid geometry and component pins",
+      "scope": "Portable integer-grid layout, pin ordering, rotation, display bounds, nested-display positions and bus width mapping.",
+      "local_files": [
+        {
+          "local_path": "src/LogicCircuit.Core/Editor/Geometry.cs",
+          "local_sha256": "cf5969e2ab9ef8bb522ac106541c094aa37af2400298edca87aaf5a2bd98952f"
+        }
+      ],
+      "upstream_references": [
+        "Sources/LogicCircuit/CircuitProject/Circuit.cs",
+        "Sources/LogicCircuit/CircuitProject/CircuitButton.cs",
+        "Sources/LogicCircuit/CircuitProject/CircuitGlyph.cs",
+        "Sources/LogicCircuit/CircuitProject/CircuitProbe.cs",
+        "Sources/LogicCircuit/CircuitProject/Constant.cs",
+        "Sources/LogicCircuit/CircuitProject/DevicePin.cs",
+        "Sources/LogicCircuit/CircuitProject/Gate.cs",
+        "Sources/LogicCircuit/CircuitProject/GraphicsArray.cs",
+        "Sources/LogicCircuit/CircuitProject/Jam.cs",
+        "Sources/LogicCircuit/CircuitProject/LedMatrix.cs",
+        "Sources/LogicCircuit/CircuitProject/LogicalCircuit.cs",
+        "Sources/LogicCircuit/CircuitProject/Memory.cs",
+        "Sources/LogicCircuit/CircuitProject/Pin.cs",
+        "Sources/LogicCircuit/CircuitProject/PinComparer.cs",
+        "Sources/LogicCircuit/CircuitProject/Sensor.cs",
+        "Sources/LogicCircuit/CircuitProject/Sound.cs",
+        "Sources/LogicCircuit/CircuitProject/Splitter.cs",
+        "Sources/LogicCircuit/CircuitProject/Symbol.cs"
+      ]
+    },
+    {
+      "area": "Netlist, execution and device behavior",
+      "scope": "New mobile netlist construction, source and sink controls and headless peripheral models reference upstream semantics.",
+      "local_files": [
+        {
+          "local_path": "src/LogicCircuit.Core/Editor/Simulation.cs",
+          "local_sha256": "80822f2629684d437cb4813b2198ca6a68b7f965477b2753202c4e96e6d47dc3"
+        },
+        {
+          "local_path": "src/LogicCircuit.Core/Editor/SimulationCompiler.cs",
+          "local_sha256": "884a5a500578170aa18aa0d05a89ef77806a7794309dbcd2558cf0ed13696fdb"
+        },
+        {
+          "local_path": "src/LogicCircuit.Core/Editor/SimulationFunctions.cs",
+          "local_sha256": "03a6cf3f6254c3a065344f302145bb39d4215f0d0d5c95dcb264d6372e6a3270"
+        },
+        {
+          "local_path": "src/LogicCircuit.Core/Editor/DeviceMemory.cs",
+          "local_sha256": "df57135d4ba7f325286d41f20593e76f71c6d9d607f55fa2eca564f49d03603e"
+        },
+        {
+          "local_path": "src/LogicCircuit.Core/Editor/DeviceLedMatrix.cs",
+          "local_sha256": "ad7538f51063952d0c583c4d1d4b85ae7bc76e1159f1044504b829969f36e213"
+        },
+        {
+          "local_path": "src/LogicCircuit.Core/Editor/DeviceSensor.cs",
+          "local_sha256": "8b7454253964dff23a7efdb7b4db240d999397fb1721bd47288bd44f2b34b3e2"
+        }
+      ],
+      "upstream_references": [
+        "Sources/LogicCircuit/Function/Function7Segment.cs",
+        "Sources/LogicCircuit/Function/FunctionGraphicsArray.cs",
+        "Sources/LogicCircuit/Function/FunctionLedMatrix.cs",
+        "Sources/LogicCircuit/Function/FunctionLedMatrixIndividual.cs",
+        "Sources/LogicCircuit/Function/FunctionLedMatrixSelector.cs",
+        "Sources/LogicCircuit/Function/FunctionMemory.cs",
+        "Sources/LogicCircuit/Function/FunctionNot.cs",
+        "Sources/LogicCircuit/Function/FunctionOr.cs",
+        "Sources/LogicCircuit/Function/FunctionRam.cs",
+        "Sources/LogicCircuit/Function/FunctionRom.cs",
+        "Sources/LogicCircuit/Function/FunctionSensor.cs",
+        "Sources/LogicCircuit/Function/FunctionTriState.cs",
+        "Sources/LogicCircuit/Runner/CircuitMap.Connection.cs",
+        "Sources/LogicCircuit/Runner/CircuitMap.SymbolMap.cs",
+        "Sources/LogicCircuit/Runner/CircuitMap.cs"
+      ]
+    },
+    {
+      "area": "Hardware description languages",
+      "scope": "New emitters consume the mobile bit-net graph. Verilog emits modules in one source and behavioral memory. Nand2Tetris uses NAND parts and per-chip HDL files.",
+      "local_files": [
+        {
+          "local_path": "src/LogicCircuit.Core/Editor/CircuitHdl.cs",
+          "local_sha256": "96835357fb213e09a4d44c077ef32940571ee1d157bd34a5793482a0ac84aa05"
+        },
+        {
+          "local_path": "src/LogicCircuit.Core/Editor/CircuitVerilog.cs",
+          "local_sha256": "afc0657a34e1045924c467d8294b3e860c8d6a46dc66cd2da9d37afc524a95e5"
+        },
+        {
+          "local_path": "src/LogicCircuit.Core/Editor/CircuitNand2Tetris.cs",
+          "local_sha256": "4c2ee3975bd19662915ffb51b000395128892ebf491d15efb77ac408f09305a4"
+        },
+        {
+          "local_path": "src/LogicCircuit.Core/Editor/CombinationalDependencies.cs",
+          "local_sha256": "fe42ff7b4b615cf0b11ab5adfab5575b7f24906131390fc264dc5797b080955e"
+        },
+        {
+          "local_path": "src/LogicCircuit.Core/Editor/CircuitAnalysis.cs",
+          "local_sha256": "0dd3cf040e70a81e858a8fbf42b737b1940aa4881f6381448f6e07c847285981"
+        }
+      ],
+      "upstream_references": [
+        "Sources/LogicCircuit/HDL/HdlExport.cs",
+        "Sources/LogicCircuit/HDL/HdlTransformation.cs",
+        "Sources/LogicCircuit/HDL/N2TExport.cs",
+        "Sources/LogicCircuit/HDL/N2THdl.cs",
+        "Sources/LogicCircuit/HDL/VerilogExport.cs",
+        "Sources/LogicCircuit/HDL/VerilogHdl.cs"
+      ]
+    }
+  ],
+  "reference_files": [
+    {
+      "upstream_path": "Sources/LogicCircuit/CircuitProject/Circuit.cs",
+      "upstream_blob_sha1": "6f72ddf39d51b61c5ff4b9cbcb31c6844fafeeea",
+      "upstream_sha256": "8fc8f46fd9313933a030c406764ccc31c4178692485f5673a13a017318bb8c86",
+      "upstream_bytes": 5699
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/CircuitProject/CircuitButton.cs",
+      "upstream_blob_sha1": "2a687aac3111e189567d5d565fc9b02f728b6aa8",
+      "upstream_sha256": "b4f5e9c368ca74d4de8f875d826585007e85ef5109c2da6d167d8a7ba3390abb",
+      "upstream_bytes": 3942
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/CircuitProject/CircuitGlyph.cs",
+      "upstream_blob_sha1": "9cba2476a1d00f5b435ad54709b2d18a2002518f",
+      "upstream_sha256": "362721f94f0a40f3cedc67ed71067a71386185116af8aafa7baa3e73b44f1035",
+      "upstream_bytes": 22684
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/CircuitProject/CircuitProbe.cs",
+      "upstream_blob_sha1": "792c98f2f93701d273c919ebe0a2b34ba505e490",
+      "upstream_sha256": "116938a12ef75f4aee5633b65c0d95293bc5c5f1279e197af9642f2690d7194c",
+      "upstream_bytes": 4250
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/CircuitProject/CircuitProject.LoadRecords.cs",
+      "upstream_blob_sha1": "2c6ac636086c9c6be42eb7314a006c6639af81a1",
+      "upstream_sha256": "5ebb26b354696c4a643947b5b5d08ff97f3145fdc7c7e72a2cafeb036ba4e75f",
+      "upstream_bytes": 9102
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/CircuitProject/CircuitProject.cs",
+      "upstream_blob_sha1": "08feb899013692efc27b5bd0543d6d5aa8a1b2b3",
+      "upstream_sha256": "05b4b168af810db60596d7352501bc5d3eb5959f78242a8882005340ea413d05",
+      "upstream_bytes": 17658
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/CircuitProject/Constant.cs",
+      "upstream_blob_sha1": "3479bd5308292f612dd85205cf8b1805c00115b2",
+      "upstream_sha256": "1b7e2c9f290a7db8bb9865cc771e2c357bd56b2e8a93128095f45eb876e78e86",
+      "upstream_bytes": 3431
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/CircuitProject/DevicePin.cs",
+      "upstream_blob_sha1": "fa450a06c4eaf0b2a40af037b9b90a634efa4955",
+      "upstream_sha256": "47f9704c85eb57a13d54d9136a413a93e9af68f483278d867d18f9a84481cdfd",
+      "upstream_bytes": 3276
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/CircuitProject/Gate.cs",
+      "upstream_blob_sha1": "e74ac067c9afc6796ce3d0018f7585de961d3ac6",
+      "upstream_sha256": "ff547ba7614d6ba696aeff1a7108d86679574cb2d5e7d1ac41fdf2b70970731c",
+      "upstream_bytes": 11451
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/CircuitProject/GraphicsArray.cs",
+      "upstream_blob_sha1": "748738b735b5e3ab68a24e0196bc71271288efda",
+      "upstream_sha256": "4ce69cb79b1b28b082879bbfe63c4e654c5ca6a8c3c4678f9bc4140abcfc39e9",
+      "upstream_bytes": 8013
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/CircuitProject/Jam.cs",
+      "upstream_blob_sha1": "4e8c525a553ff5fe98922d0a52fff1555aef810d",
+      "upstream_sha256": "30649de7b463754be7768fceb845a70f09188fc16be483bbaf883c128fa54b08",
+      "upstream_bytes": 1948
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/CircuitProject/LedMatrix.cs",
+      "upstream_blob_sha1": "ded3f4480ec545e36581f847c8441a97e25de161",
+      "upstream_sha256": "3dfd2e9e7078f1813ee4ff97f13ac9601ab7178365eb300ebf82ff59fdc90248",
+      "upstream_bytes": 4935
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/CircuitProject/LogicalCircuit.cs",
+      "upstream_blob_sha1": "46ff8b019942c79006eeb2a6906a106d2ed1c887",
+      "upstream_sha256": "46406bcf09bbcce8806d6c6c1a2c01e1eba9a5df9fe45ecf6435fc61ffe871d3",
+      "upstream_bytes": 8340
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/CircuitProject/Memory.cs",
+      "upstream_blob_sha1": "7f202eaeca258027714ec05e9138a2f0251d3e16",
+      "upstream_sha256": "dae46c5c9001e10f4566f57e15182072256f9254b64de4fcca22b531573fc321",
+      "upstream_bytes": 11460
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/CircuitProject/Pin.cs",
+      "upstream_blob_sha1": "a7632e58ea5995b07f7bc12c33fdddcb52684dec",
+      "upstream_sha256": "0d1e9d15b59e34afcb12c056c9a12740ea94e56b10161045de88a2ca6e5d9cce",
+      "upstream_bytes": 3932
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/CircuitProject/PinComparer.cs",
+      "upstream_blob_sha1": "77abc22245c535ca48b1afca3ddfbcb096661ca0",
+      "upstream_sha256": "e91fd495f20667d86ab6ccc5aabed2e119687e7ab373e95a5599ce9d11a8db2e",
+      "upstream_bytes": 1239
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/CircuitProject/Sensor.cs",
+      "upstream_blob_sha1": "5b1af34465e96e419e2e11103a8fab01f40a8d6d",
+      "upstream_sha256": "4bb08f7e9ce1993cf7e9ca9f1d0eea93a603a0bde29b06252674f195f546fec7",
+      "upstream_bytes": 7687
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/CircuitProject/Sound.cs",
+      "upstream_blob_sha1": "fbacc55f8a203603f106cc2fcd36ef707c7bea2e",
+      "upstream_sha256": "4ba139c14b6010f368c1040840cfcaa8691e3384a9865a182e18ae681d83db59",
+      "upstream_bytes": 2685
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/CircuitProject/Splitter.cs",
+      "upstream_blob_sha1": "464c8f564aa1122c609a649a5bc3ffea079cdf65",
+      "upstream_sha256": "934bcc01c203181bff160df4fc1d29134dff99f694646894c16bb774e062a229",
+      "upstream_bytes": 5787
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/CircuitProject/Symbol.cs",
+      "upstream_blob_sha1": "82de199a0cbe33d26ff16b4ac57bd46b6eeda056",
+      "upstream_sha256": "fc27323e71de71a47e852031811290cb90190a770864410c23e7c8dc3e58eb03",
+      "upstream_bytes": 8867
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Function/Function7Segment.cs",
+      "upstream_blob_sha1": "be8443862e4bf66168253548e775a1b1c37d936e",
+      "upstream_sha256": "1bef5d031363cd85b9f5392c34418f117222f5bbe8fde99acfc8e63011e1af25",
+      "upstream_bytes": 3005
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Function/FunctionGraphicsArray.cs",
+      "upstream_blob_sha1": "6dd21e43be211e427ca301d13ac066f5e64baacd",
+      "upstream_sha256": "faf6a95ec7a3ddff470c705c4ee959250fffc9984345ae1146404d26efa9b977",
+      "upstream_bytes": 7667
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Function/FunctionLedMatrix.cs",
+      "upstream_blob_sha1": "a711317c587903d94906d8161c3c33b7700e1ae3",
+      "upstream_sha256": "d91d04b6061ded63acff2b06414e3389c915a9b89b1a4c72bc00fbf38ee4d6d5",
+      "upstream_bytes": 3014
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Function/FunctionLedMatrixIndividual.cs",
+      "upstream_blob_sha1": "8a60ac9fceca7235b35e5e59d0da3c103931218a",
+      "upstream_sha256": "67a470352d37d838f4652ce1a240b9b39666983a9b667da8f3022a7b1441d1d9",
+      "upstream_bytes": 900
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Function/FunctionLedMatrixSelector.cs",
+      "upstream_blob_sha1": "1dc7e8b28faf834515685c090d657c0b36f7a1bb",
+      "upstream_sha256": "b2e373d97eaac997c5aeefe09c77ac7fed0a276255d7b7214a19c0792a06ea69",
+      "upstream_bytes": 3475
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Function/FunctionMemory.cs",
+      "upstream_blob_sha1": "75cc861c36ba315997fd40eaa00a61c4123d2249",
+      "upstream_sha256": "9af507f35a1a55848765ab18d694687fe00647e2381bb88913accefc9a0870b0",
+      "upstream_bytes": 5309
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Function/FunctionNot.cs",
+      "upstream_blob_sha1": "c0ee2edb2cfa2de2d8ab9b169d95816eb46de9c3",
+      "upstream_sha256": "f5351e7776de4d814df10d688a18b1372dcee41ab233dd428576600ab9a23fe5",
+      "upstream_bytes": 501
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Function/FunctionOr.cs",
+      "upstream_blob_sha1": "7154cc23e1faaeddf06997644c78c09255fd2129",
+      "upstream_sha256": "1af918fbd9c46fc4d94fc703f9b109b270101a990f471741ed4eb478cd4f61b4",
+      "upstream_bytes": 4728
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Function/FunctionRam.cs",
+      "upstream_blob_sha1": "7b83e94abde28ae67b5a60d07162285cd37f7033",
+      "upstream_sha256": "c94e8c969fce0f542bd088a867160a4ce551e51899c0ca2d301b8a8407ec7df3",
+      "upstream_bytes": 665
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Function/FunctionRom.cs",
+      "upstream_blob_sha1": "222a97b980631e0ac29117476062bca287df6e7c",
+      "upstream_sha256": "905915660ef8449334da09cd061a64e50275adb2fc6b8103cb7b117d83d0eb35",
+      "upstream_bytes": 555
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Function/FunctionSensor.cs",
+      "upstream_blob_sha1": "6cf276fbf4486ea2cbddd77db2216a0de9623282",
+      "upstream_sha256": "0481983584fb2290c6ac55489634954efb81b19e4d1cd1e425f6b505ad79a928",
+      "upstream_bytes": 12082
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Function/FunctionTriState.cs",
+      "upstream_blob_sha1": "bd437ac70f35a78abba0a5a2999f0f0bfe0075f6",
+      "upstream_sha256": "1462d07f34a7e2ca9ff202f050309aad073b5b54c9050b1fa15afd4b688834aa",
+      "upstream_bytes": 626
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/HDL/HdlExport.cs",
+      "upstream_blob_sha1": "f08d32077dae10233795f50e8e0ab648449e6943",
+      "upstream_sha256": "46ea8da091774d26b00128bd0d805fff33fe904802343dc266dce4a6f5bc6ed3",
+      "upstream_bytes": 13088
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/HDL/HdlTransformation.cs",
+      "upstream_blob_sha1": "62dfa3e91b54932d0d97930c57fb7bb7bd6ce038",
+      "upstream_sha256": "cd29849923a3771cd9073a7c0e31cceeb4c84bad567a3ab2f43ce56710012a6c",
+      "upstream_bytes": 923
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/HDL/N2TExport.cs",
+      "upstream_blob_sha1": "b07fd8f0f56c7ba6037d0aa5fd92e59a3bb08a65",
+      "upstream_sha256": "efddcaa722d4d4a7b27e06cbc2bf50130b1ea1f9a53ef3aa9e543593c1c0e44b",
+      "upstream_bytes": 14432
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/HDL/N2THdl.cs",
+      "upstream_blob_sha1": "f1125b4ee4a314d5b19fe975c7728f4673b9bc2d",
+      "upstream_sha256": "0e5eb583cb61c15b179fd21e9acb28342c96bceb9b9a136c42408cf26da85f53",
+      "upstream_bytes": 4874
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/HDL/VerilogExport.cs",
+      "upstream_blob_sha1": "3794c5f526d6faaf097cf49c73c0662aa95ba9c3",
+      "upstream_sha256": "bd51b6929b382d70e5d6a15175fab7d135020fe5a4eac9487c00f40a1761cb51",
+      "upstream_bytes": 7562
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/HDL/VerilogHdl.cs",
+      "upstream_blob_sha1": "4cf0be62ef32d58b6935e0fff53c7939c57c1637",
+      "upstream_sha256": "0a1fa303fe3ba4b31e096a32537c9087f038fb262ccead4312066dd727d46a74",
+      "upstream_bytes": 12131
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Runner/CircuitMap.Connection.cs",
+      "upstream_blob_sha1": "2c9a7e5a18e9c5cc7275175ae90b1f69df635166",
+      "upstream_sha256": "38eeefabc7784c737e87621f6f32df9f495052f3a723abdbd769e0bd9375716d",
+      "upstream_bytes": 2864
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Runner/CircuitMap.SymbolMap.cs",
+      "upstream_blob_sha1": "1d43021b8145cd0f142a5ebdc3ee12c2ff49a80b",
+      "upstream_sha256": "045b85005e4f1e0d30653d8d29f716a3a789d6f493bdd4c4e15883c7ec61549f",
+      "upstream_bytes": 12124
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Runner/CircuitMap.cs",
+      "upstream_blob_sha1": "10d9da8d06238e05863aa0dbad8bfe278f0196a8",
+      "upstream_sha256": "d89e450c53e532acad260d712a9f5cb030a38afdae258591de44a639d4a49ada",
+      "upstream_bytes": 45076
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Schema/CircuitProject.xml",
+      "upstream_blob_sha1": "478b32ee594ab42fe717d11f7816db614e839041",
+      "upstream_sha256": "c484ebec7d56dafc5dd0628eb764c674531a3972871216a5fc8d7bfe1a11e324",
+      "upstream_bytes": 18908
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Schema/ConvertFrom.1.0.0.2.xslt",
+      "upstream_blob_sha1": "430f8169f0b2c7d1b61e2deea49523750e5763a5",
+      "upstream_sha256": "e917a1372f322d3d24e25c0f84c735f38baae0af56a9130c6bfb5a89787d2154",
+      "upstream_bytes": 656
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Schema/ConvertFrom.1.0.0.3.xslt",
+      "upstream_blob_sha1": "204ce4fad806c8b296c4a8990e9dcc5a2ba0e8da",
+      "upstream_sha256": "52f68680feef8bfd003710852e4b7be3be373af45375a69697abbcd8bc007297",
+      "upstream_bytes": 2553
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.1.xslt",
+      "upstream_blob_sha1": "0b090b41a64ee4123ed685439112587886f3b365",
+      "upstream_sha256": "4e19e23477cf4731d062e3d4b4de39a74ceec3c3a2e2af260f830f6e21cf14b7",
+      "upstream_bytes": 656
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.10.xslt",
+      "upstream_blob_sha1": "e07b51c1dd1388e5c3181035e6f45363f4f33665",
+      "upstream_sha256": "bc0582ef7b3d880dc5ebcfe0a0752c73dc7a9cdddfe6542a2dc45da8bb37b5db",
+      "upstream_bytes": 921
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.11.xslt",
+      "upstream_blob_sha1": "ee63bed66297988130ff16db8ceb5b57fe37352b",
+      "upstream_sha256": "3f98361cae500e95f9304c754429f8dd55181b31061ee887e96a309452a41715",
+      "upstream_bytes": 639
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.12.xslt",
+      "upstream_blob_sha1": "67769bacfd565686bf9218f2df7825d4ffe379ea",
+      "upstream_sha256": "52881f26619b25d2a9a9035479367165127512a9bdd3ec468c058cceab89cd7f",
+      "upstream_bytes": 639
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.13.xslt",
+      "upstream_blob_sha1": "b572890a86b6f98f72db757a220cd3202618b454",
+      "upstream_sha256": "9b3d64615ae7ab00bca4e2b0e13af77018ba5640dc286565b3600fb2fa0e7b27",
+      "upstream_bytes": 639
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.14.xslt",
+      "upstream_blob_sha1": "67c0a06a72a2eef9e0e0c74144b34c9c0650e615",
+      "upstream_sha256": "6600534a40eee612699027ea44db7bc2db46e6eab4d046889fedbae7569b3d76",
+      "upstream_bytes": 676
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.2.xslt",
+      "upstream_blob_sha1": "bcdd75aed777237386724e9804d9d84d8fc8cd56",
+      "upstream_sha256": "512ebe920b87b7fb4b124269017651b2ae839d6da5b8ad920a1ef922512447a4",
+      "upstream_bytes": 656
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.3.xslt",
+      "upstream_blob_sha1": "f7fd4b45225badfc005388e37dad521a00b120a6",
+      "upstream_sha256": "6cbba19d42db0b6556ace48bbf814e62322d09cd849d2d1c71f95e83992bceed",
+      "upstream_bytes": 1302
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.4.xslt",
+      "upstream_blob_sha1": "d054950f897a31c1e7be193ababfc92db3f000f6",
+      "upstream_sha256": "7591d403e8a957b00bfdc7717ce5952049502a14039f74a406c2a90ea8917eb0",
+      "upstream_bytes": 656
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.5.xslt",
+      "upstream_blob_sha1": "e78246f51dd5c5189d04851da3a39628b9770874",
+      "upstream_sha256": "713fdee7988b9426254a0a9c2e4467d2cd13e178540525f22a4ff57fea59ed07",
+      "upstream_bytes": 1533
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.6.xslt",
+      "upstream_blob_sha1": "1a87f8bfeba25c46d0a56deed2a47910f4c6a6c5",
+      "upstream_sha256": "ba97421135ada5734ad0e28191a2492748e4bd2485570e52538438c6240622c1",
+      "upstream_bytes": 860
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.7.xslt",
+      "upstream_blob_sha1": "34662b1eb5075cd9d70175798f0a9a3fd40b3a94",
+      "upstream_sha256": "3b6bf9c8b88e41ee7a07fd6e8f549ed399358d433d2e5e830befc94599135ebb",
+      "upstream_bytes": 836
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.8.xslt",
+      "upstream_blob_sha1": "db32d5a40e97d31e2448cd4729cf848c592b37a7",
+      "upstream_sha256": "19ee54c779f1e3763335e2e21664707ef3cbf03dd60e7865ec348ed1aafcc3b9",
+      "upstream_bytes": 843
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Schema/ConvertFrom.2.0.0.9.xslt",
+      "upstream_blob_sha1": "9071ab9c5308d39f274021972d1e6a43b6fe87c6",
+      "upstream_sha256": "33c79c69bc37efb8aeb7406bd57201887bb1cc706346b954fcb51e0555a8338a",
+      "upstream_bytes": 844
     }
   ]
 }

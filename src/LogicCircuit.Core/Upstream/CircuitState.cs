@@ -1,6 +1,6 @@
 // Derived from LogicCircuit.org (Copyright 2026), Apache-2.0.
 // Upstream: https://github.com/eugenelepekhin/LogicCircuit/blob/aec3418df0e5028ce9cb8fd947f2d21a3b058a5f/Sources/LogicCircuit/Function/CircuitState.cs
-// Pilot changes: Replaced FunctionProbe with the UI-free Probe base type in registration/list APIs; added provenance header; normalized UTF-8 BOM and line endings. Evaluation and DirtyList algorithms unchanged.
+// Android changes: UI-free probe registration and an optional overall propagation budget.
 
 //#define DUMP_STATE
 //#define VALIDATE_GET_FUNCTION
@@ -116,7 +116,10 @@ namespace LogicCircuit {
 			}
 		}
 
-		public bool Evaluate(bool flipClock) {
+		public bool Evaluate(bool flipClock) => this.Evaluate(flipClock, long.MaxValue);
+
+		public bool Evaluate(bool flipClock, long maxChanges) {
+			ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxChanges);
 			Debug.Assert(this.state != null);
 			if(0 < this.updated.Count) {
 				lock(this.updated) {
@@ -138,6 +141,9 @@ namespace LogicCircuit {
 			CircuitFunction? function;
 			while((function = this.dirty.Get()) != null) {
 				if(function.Evaluate()) {
+					if(--maxChanges == 0) {
+						return false;
+					}
 					if(function.Dependent != null) {
 						this.dirty.Add(function.Dependent);
 					}

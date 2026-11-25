@@ -1,0 +1,37 @@
+plugins {
+    id 'base'
+}
+
+// The existing .NET scripts run the core checks and sign the Android APK.
+def local = new Properties()
+def propertiesFile = file('local.properties')
+if (propertiesFile.isFile()) {
+    propertiesFile.withInputStream { local.load(it) }
+}
+def sdk = local.getProperty('sdk.dir') ?: System.getenv('ANDROID_HOME') ?: System.getenv('ANDROID_SDK_ROOT')
+def jdk = local.getProperty('jdk.dir') ?: System.getenv('JAVA_HOME')
+def windows = System.getProperty('os.name').startsWith('Windows')
+def verificationTarget = providers.gradleProperty('verificationTarget')
+    .getOrElse(local.getProperty('logiccircuit.verificationTarget', 'host'))
+
+tasks.register('buildPilotApk', Exec) {
+    group = 'build'
+    description = 'Build the signed debug APK with host or on-device verification.'
+    workingDir projectDir
+    environment 'DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE', 'true'
+    // This debug APK is untrimmed and does not publish a .NET single-file bundle.
+    environment 'EnableSingleFileAnalyzer', 'false'
+    if (windows) {
+        def args = ['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+                    '-File', file('build-android.ps1').absolutePath, '-VerificationTarget', verificationTarget]
+        if (sdk) args.addAll(['-AndroidSdkDirectory', sdk])
+        if (jdk) args.addAll(['-JavaSdkDirectory', jdk])
+        commandLine args
+    } else {
+        commandLine 'bash', file('build-android.sh').absolutePath, sdk ?: '', jdk ?: '', verificationTarget
+    }
+}
+
+tasks.named('assemble') {
+    dependsOn 'buildPilotApk'
+}

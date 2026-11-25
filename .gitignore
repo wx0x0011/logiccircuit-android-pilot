@@ -6,3 +6,6 @@ artifacts/
 *.jks
 .vs/
 .idea/
+.gradle/
+local.properties
+build/

@@ -1,32 +1,44 @@
-# LogicCircuit Android Pilot
+# LogicCircuit for Android
 
-LogicCircuit Android 移植的首阶段源码工程：提取原版 C# 门级计算与信号传播代码，配套 Android 原生验证界面。
+A touch editor and simulator for LogicCircuit `.CircuitProject` files. Open a desktop project on an Android 13+ ARM64 phone, edit its wiring, run its logic, and save a project the desktop application can reopen. The Android app uses native views and a portable C# simulation core derived from LogicCircuit. This is an independent Android port.
 
-**当前状态：源码初稿，尚未执行 C# 编译，尚未生成 APK，尚未完成手机真机验证。**
+[中文使用与构建指南](README.zh-CN.md)
 
-该工程是非官方的实验性移植切片。当前内置半加器，不包含完整电路编辑器、`.CircuitProject` 导入保存、RAM/ROM 或完整 CPU 支持。
+## Try the half adder
 
-## 工程内容
+1. Open **⋮ → 示例电路 → 半加器**. Press **运行**, then tap **A** and **B** on the canvas. One active input gives **S = 1, C = 0**. Both active inputs give **S = 0, C = 1**.
+2. Press **停止**, choose **选择**, and drag the middle of a gate to move it. Attached wire endpoints follow. Drag empty space to pan, pinch to zoom, or press **全图** to fit the drawing.
+3. Choose **＋ 元件**, pick a part, and tap the grid to place it. Use **连线** to connect endpoints. Use **⋮ → 另存为…** to choose where Android saves the project.
 
-- `src/LogicCircuit.Core`：从固定上游提交提取的计算代码，以及无界面探针和半加器接口。
-- `src/LogicCircuit.Android`：针对 Android 13 及以上 ARM64 手机的输入开关、输出显示与内核检查界面。
-- `tests/LogicCircuit.Core.Checks`：五组待运行的 C# 验收检查。
-- `build-android.ps1` / `build-android.sh`：运行内核检查后构建签名调试 APK。
+## Build and install
 
-## 构建与验证
+Use .NET 10 SDK with the Android workload, Android SDK platform 36 and build tools, JDK 21, and the included Gradle wrapper. In Android Studio, open the repository root containing `settings.gradle`, sync the project, select **Build LogicCircuit APK**, and run the configuration. By default it runs the host regression checks before signing and copying the debug APK. For on-device verification, set `logiccircuit.verificationTarget=device` in `local.properties` or run Gradle with `-PverificationTarget=device`. Install the debug APK and choose **⋮ → 运行内核检查** to run the shared suites on Android.
 
-需要 .NET 10 SDK；Android 构建另需 Android workload、Android SDK 和 JDK。
+The same build is available from PowerShell at the repository root.
 
-先单独运行核心检查：
+```powershell
+.\gradlew.bat build
+adb -d install -r .\artifacts\logiccircuit-android-debug.apk
+```
+
+The phone must have USB debugging enabled and authorize the computer for ADB installation. The APK also supports installation from a file directly on the phone.
+
+## Editor and simulation
+
+| Area | Features |
+| --- | --- |
+| Project files | Open and save native XML, multiple sheets, reusable subcircuits, import of a sheet and its dependencies from another project, named pins, and migration of older supported files. |
+| Drawing | Grid placement, drag, rotation, reconnection of wire endpoints, multi-selection, clipboard, undo/redo, search, and PNG export. |
+| Simulation | Three-state signals, combinational and feedback circuits, manual and automatic clocks, buses, splitters, ROM/RAM including dual read ports, sensors, displays, and sound. |
+| Instruments | Probe history, paged combinational truth tables, Verilog and Nand2Tetris HDL export for representable circuits, and an IronPython console with a circuit tester. |
+| Examples | A wired half adder and the upstream digital clock and integer calculator. |
+
+Truth tables accept up to 16 total input bits. The oscilloscope retains 128 samples. A circuit with feedback or state requires stepping the simulation to observe its behavior. HDL target restrictions are reported during export. Android uses its own touch controls, storage picker, audio playback, and script host. Desktop WPF user-interface automation and Windows-specific Python modules are outside this host's API.
+
+Run the portable regression suite without a device using the .NET 10 SDK.
 
 ```shell
 dotnet run --project tests/LogicCircuit.Core.Checks/LogicCircuit.Core.Checks.csproj -c Release
 ```
 
-完整安装、构建和手机验收步骤见 [中文构建说明](README.zh-CN.md)。实际已完成与尚未完成的验证见 [验证记录](VALIDATION.md)。
-
-## 来源与许可证
-
-上游为 [eugenelepekhin/LogicCircuit](https://github.com/eugenelepekhin/LogicCircuit)，固定提交为 `aec3418df0e5028ce9cb8fd947f2d21a3b058a5f`。摘取文件的路径、哈希和修改说明见 [来源清单](src/LogicCircuit.Core/UPSTREAM.json)。
-
-使用 Apache License 2.0；原作者信息与修改范围见 [NOTICE](NOTICE)、[LICENSE](LICENSE) 及 [上游声明](upstream/License.txt)。
+The upstream base is `eugenelepekhin/LogicCircuit` at commit `aec3418df0e5028ce9cb8fd947f2d21a3b058a5f`. The licensing notices cover the simulation code, original example files, sound, and scripting dependencies. [Upstream source](https://github.com/eugenelepekhin/LogicCircuit/tree/aec3418df0e5028ce9cb8fd947f2d21a3b058a5f) · [NOTICE](NOTICE) · [License](LICENSE)

@@ -1,132 +1,92 @@
-# LogicCircuit Android 内核移植验证工程
+# LogicCircuit Android 使用与构建指南
 
-**状态：源码初稿；未执行 C# 编译，未生成 APK，未在手机上验证。**
+LogicCircuit Android 可以在手机上打开、编辑、运行和保存桌面版的 `.CircuitProject` 电路工程。目标设备为 Android 13（API 33）及以上、支持 `arm64-v8a` 的手机或平板。安装后可以在本机离线运行。已有工程第一次在手机上编辑时，可以用 **另存为** 保留一份桌面原稿。
 
-本工程是把 LogicCircuit 移植到 Android 的首个小切片，针对 Android 13 及以上的 ARM64 手机设计。它使用从官方仓库提取的真实 C# 门级计算与信号传播代码，配上原生 Android Activity，验证内置半加器。
+## 用半加器熟悉界面
 
-当前不是完整 LogicCircuit 移植版：不支持打开 `.CircuitProject`、绘制连线、编辑元件、保存电路、完整 CPU、RAM/ROM、示波器或 IronPython。包内也没有可安装的 APK。
+1. 打开右上角 **⋮ → 示例电路 → 半加器**。画布左侧是输入按钮 A、B，右侧是和 S、进位 C。
+2. 点 **运行**，依次点 A、B、A、B。下表列出每次点按后的预期结果。运算采用工程里的 XOR 和 AND 门。
+3. 点 **停止 → 选择**。按住门的中部拖动，松手后元件对齐到网格，已连接的线端随之移动。单指拖动画布空白处可平移，双指可缩放。点 **全图** 回到整张图纸。
+4. 点 **⋮ → 另存为…**，在 Android 系统文件选择器中选目录和文件名。下次从 **⋮ → 打开 .CircuitProject…** 重新打开可继续编辑。
 
-## 已经编写的部分
+| 动作 | A | B | S | C |
+| --- | --- | --- | --- | --- |
+| 刚打开示例 | 0 | 0 | 0 | 0 |
+| 点 A | 1 | 0 | 1 | 0 |
+| 点 B | 1 | 1 | 0 | 1 |
+| 再点 A | 0 | 1 | 1 | 0 |
+| 再点 B | 0 | 0 | 0 | 0 |
 
-| 部分 | 内容 | 验证状态 |
-| --- | --- | --- |
-| `src/LogicCircuit.Core` | 原版状态/门函数/传播引擎的最小提取；把核心的探针类型改为无界面的 `Probe`；补齐资源文本 | 源码审阅，待 .NET 编译与运行 |
-| `tests/LogicCircuit.Core.Checks` | 无第三方测试库的控制台检查器，调用真实 C# 内核 | 已编写，未执行 |
-| `src/LogicCircuit.Android` | A/B 触摸开关、和/进位显示、内核检查结果，横竖屏重建时恢复输入 | 已编写，未构建、未安装 |
-| `build-android.ps1` / `.sh` | 先运行内核检查，再构建并签名 Debug APK | Bash 语法已静态检查；端到端构建未执行 |
+## 绘图与多页工程
 
-实际完成的静态检查与尚未完成的运行验证，见 `VALIDATION.md`。静态检查不能替代 C# 编译或真机运行。
+| 操作 | 在手机上如何完成 |
+| --- | --- |
+| 添加元件 | 点 **＋ 元件**，选择分类和元件，再点画布上的放置位置。 |
+| 连线与改线 | 点 **连线**，依次点起点和终点，也可从起点拖到终点。端点会吸附到附近引脚或已有线端。要改一段线，在选择模式先选中它，再拖动端点。 |
+| 改属性与朝向 | 选中元件后点 **属性**，或双击元件。旋转、框选、复制、剪切和粘贴位于 **⋮ → 选择与编辑**。撤销和重做按钮位于图纸名称右侧。 |
+| 查看层级 | 点图纸名称切换或新建图纸。给子图放置输入、输出引脚后，可从父图的元件库插入它。双击一个子电路可打开其图纸。 |
+| 从其他工程取用子电路 | 停止仿真，点 **⋮ → 从其他工程导入子电路…**，选择源文件和图纸。依赖图纸会一起加入当前工程，可从 **＋ 元件 → 子电路** 放置。重名图纸会获得编号，一次撤销可移除这一批导入。 |
+| 编辑图文注释 | 选中图纸上的注释，点 **属性 → 编辑富文本与插图…**。选中文字可调整粗体、斜体、下划线、字号、颜色和段落对齐，也可以用系统文件选择器插入图片。 |
+| 查找与保存 | 使用 **⋮ → 查找元件或电路图…** 定位。应用保存本地工作草稿，**保存／另存为** 会将可移交的工程写入所选文件。 |
 
-## 上游版本
+## 时序、总线与外设
 
-- 官方仓库：https://github.com/eugenelepekhin/LogicCircuit
-- 固定提交：`aec3418df0e5028ce9cb8fd947f2d21a3b058a5f`
-- 此提交的版本字段：`2.26.09.10`，目标框架 `net10.0-windows`，主程序 `UseWPF=true`。
-- 当前上游 `Sources/License.txt` 标注 Apache License 2.0。保留上游许可与来源，详见 `LICENSE`、`NOTICE` 和 `upstream` 目录。
+- **时钟与反馈**。运行时使用 **⋮ → 时钟步进** 推进一拍，或打开 **启动自动时钟**。多位引脚和分线器按位连接，探针可显示数值或高阻态。多个只读端口和子电路实例可用于搭建 CPU 数据通路。
+- **ROM 与 RAM**。在元件属性中设置地址位宽（1–16）、数据位宽（1–32）、双读端口和写入边沿。存储数据编辑器按十六进制地址读写。ROM 从文件内容启动。RAM 可选择随机、全零、全一或文件数据，选 **Data** 时停机写回内容，再保存工程可带回桌面。
+- **显示与声音**。支持单 LED、七段管、独立行或扫描式 LED 点阵，以及使用 1、2、4、8 位索引像素的图形阵列。图形阵列通过地址、写入数据和写入沿更新显存。声音元件有高电平输入时循环播放桌面版自带音效，所有声音输入均撤销时停止。
+- **传感器**。支持序列、循环、随机、手动、计数与时钟模式。运行时点手动传感器输入十六进制数值。ASCII 和 KeyCode 传感器可用硬件键盘按下、松开，也可用屏幕键盘输入字符。KeyCode 采用桌面版键值，例如 A 键为 `0x2C`。屏幕键盘提交的字符以短脉冲输出。
 
-这个提交的许可证文件与旧论坛内容可能不同；本工程以固定提交内的文件为来源。该工程是非官方的实验性派生工程，不代表原作者发布了 Android 版。
+## 测量、导出与脚本
 
-## 为什么先拆内核
+从 **⋮ → 测量工具** 进入。
 
-原版有可复用的 C# 算法，但项目实体和运行器也引用 WPF。例子包括探针直接操作 `TextBlock`、元件生成 `FrameworkElement`，以及运行器依赖 `Editor/Dispatcher`。WPF 只能在 Windows 运行，因此要把显示、输入和平台服务从计算逻辑中拆开。
+| 工具 | 范围与用法 |
+| --- | --- |
+| 真值表 | 对组合电路分页枚举，总输入位宽上限 16 位。带存储或反馈的电路可用时钟步进和示波器观察。 |
+| 示波器 | 观察探针或输出元件的离散采样，保留最近 128 个样本。横轴为采样顺序。 |
+| 导出 | PNG 可保存当前图纸。Verilog 和 Nand2Tetris HDL 按目标语言的能力导出，遇到无法表达的元件或存储配置时会给出诊断。 |
+| Python 控制台 | 使用打包的 IronPython 3.4.2 及标准库。脚本通过 `project` 和 `tester` 访问工程快照，可以设置测试输入、求值、读输出和推进时钟。Python 运行在独立应用进程中。 |
 
-本阶段保留原版 `State.Off/On0/On1` 三种信号状态以及门逻辑与更新传播算法，不把整个引擎改成二值布尔计算。`HalfAdderSession` 的布尔参数只是这个内置示例的用户输入接口。
+桌面测试脚本可使用 `from LogicCircuit import App` 和 `App.CreateTester("图纸名")`。需要生成报告时，可以写入 `os.getcwd()`，再从控制台右上角菜单导出生成的文件。在 Nand2Tetris 导出页面，单张图纸保存为 `.hdl`，相互引用的多张图纸会作为 ZIP 一起保存。
 
-最终编辑器可考虑 Avalonia Android，但这个小验证壳直接用 .NET Android 控件，减少首阶段依赖；不代表已经完成 WPF 到 Avalonia 的迁移。
+手机使用原生画布、系统文件选择器和屏幕键盘。依赖 WPF 窗口、桌面文件路径、Windows 原生扩展的脚本需要适配。XML 读写接受 `1.0.0.2`、`1.0.0.3` 和 `2.0.0.1` 至 `2.0.0.15`。较早格式会在读取时迁移，保存时保留当前模型和未知 XML 记录。遇到无法仿真的元件会显示诊断。
 
-## 在 Windows 构建
+## 从 Android Studio 构建
 
-可将源码解压到 `D:\ChatGPT\LogicCircuit-Android-Pilot`。以下命令在工程根目录执行。
+需要 Git、稳定版 .NET 10 SDK、.NET Android workload、Android SDK Platform 36 和相应 Build Tools，以及 JDK 21。项目包含 Gradle Wrapper。首次安装 workload 和下载 Gradle 发行包时需要网络。
 
-### 1. 安装 .NET 10 SDK
-
-从微软官方页面安装 .NET 10 **SDK**：https://dotnet.microsoft.com/en-us/download/dotnet/10.0
-
-工程的 `global.json` 选择稳定版 .NET 10。只有较新主版本的 SDK 时，也需要安装 10。
+在 Windows 上可将源码放到自己的工作目录。
 
 ```powershell
-dotnet --version
+git clone https://github.com/wx0x0011/logiccircuit-android-pilot.git D:\ChatGPT\logiccircuit-android-pilot
+Set-Location D:\ChatGPT\logiccircuit-android-pilot
 dotnet workload install android
 ```
 
-### 2. 安装 Android SDK 和 JDK
-
-如果电脑已有可用的 SDK/JDK，可复用其绝对路径。否则，微软提供的构建目标可以按项目安装所需组件：
-
-```powershell
-dotnet build .\src\LogicCircuit.Android\LogicCircuit.Android.csproj -t:InstallAndroidDependencies -f net10.0-android "-p:AndroidSdkDirectory=D:\ChatGPT\AndroidSdk" "-p:JavaSdkDirectory=D:\ChatGPT\MicrosoftJdk21" -p:AcceptAndroidSdkLicenses=True
-```
-
-最后一个参数表示接受相应 Android SDK 许可证；依赖说明见下方微软官方文档。这里不需要下载 Android 模拟器镜像。Android 13/API 33 是本工程的最低运行系统；编译平台由 .NET 10 Android workload 决定。
-
-### 3. 单独运行内核检查
+1. Android Studio 选择 **File → Open**，打开含有 `settings.gradle` 的仓库根目录，等待 Gradle 同步。
+2. 在 Studio 的 Gradle 设置中为 Gradle 选择兼容 JDK。在仓库根目录的本机文件 `local.properties` 中，可分别设置 `sdk.dir` 和 `jdk.dir` 指向 Android SDK 和构建用 JDK。Windows 路径可用正斜线。也可预先设置 `ANDROID_HOME`、`JAVA_HOME` 后启动 Studio。
+3. 选择 **Build LogicCircuit APK**，点击运行。默认先执行电脑端 C# 回归，再生成签名调试 APK。若要直接在手机上执行同一组回归，在本机 `local.properties` 加入 `logiccircuit.verificationTarget=device`，或在 Gradle 命令行使用 `-PverificationTarget=device`。安装后点 **⋮ → 运行内核检查** 查看各组结果。
+4. 构建成功后，文件位于 **`artifacts/logiccircuit-android-debug.apk`**。手机开启 USB 调试并授权电脑后，可在 Studio 的 Terminal 安装。随后从手机应用列表打开 **LogicCircuit**。
 
 ```powershell
-dotnet run --project .\tests\LogicCircuit.Core.Checks\LogicCircuit.Core.Checks.csproj -c Release
+adb devices -l
+adb -d install -r .\artifacts\logiccircuit-android-debug.apk
 ```
 
-这一步只需 .NET 10 SDK，不需要手机或 Android SDK。检查失败时程序应返回非零退出码。只有实际运行输出才能证明检查通过。
+包名为 `org.rui.logiccircuit.corepilot`。已有同包名安装且使用同一签名密钥时，`-r` 可保留应用数据更新。
 
-### 4. 构建 Android 验证包
+### 命令行与测试
 
-```powershell
-.\build-android.ps1 -AndroidSdkDirectory "D:\ChatGPT\AndroidSdk" -JavaSdkDirectory "D:\ChatGPT\MicrosoftJdk21"
-```
+在仓库根目录选择对应命令。Android Studio 和 Gradle 的两种入口最终执行同一构建脚本。
 
-脚本会先执行内核检查，再调用 `SignAndroidPackage`。成功后才会复制签名 APK 到：
+| 环境 | 命令 |
+| --- | --- |
+| Windows Gradle | `.\gradlew.bat build` |
+| Windows PowerShell 直接指定 SDK/JDK | `.\build-android.ps1 -AndroidSdkDirectory $env:ANDROID_HOME -JavaSdkDirectory $env:JAVA_HOME` |
+| Linux / macOS Gradle | `bash ./gradlew build` |
+| Linux / macOS 直接指定 SDK/JDK | `bash ./build-android.sh "$ANDROID_HOME" "$JAVA_HOME"` |
+| 仅运行可移植回归检查 | `dotnet run --project tests/LogicCircuit.Core.Checks/LogicCircuit.Core.Checks.csproj -c Release` |
 
-`artifacts/logiccircuit-core-pilot-debug.apk`
+在手机端，**⋮ → 运行内核检查** 可检查本机运行时。工程随附用于桌面回归的音频与键盘夹具，把它复制到手机后可通过系统选择器打开。点亮 Sound A、Sound B 后依次关闭，最后一路关闭时音效停止。[PhonePeripherals.CircuitProject](tests/LogicCircuit.Device.Checks/Fixtures/PhonePeripherals.CircuitProject)
 
-使用本机的 Debug 签名，不需要发布密钥。`EmbedAssembliesIntoApk=true` 用于避免依赖调试快速部署的外置程序集。若 PowerShell 的脚本策略限制执行，可以直接使用上述内核命令和下面的构建命令，无需修改系统策略：
-
-```powershell
-dotnet build .\src\LogicCircuit.Android\LogicCircuit.Android.csproj -c Debug -f net10.0-android -t:SignAndroidPackage "-p:AndroidSdkDirectory=D:\ChatGPT\AndroidSdk" "-p:JavaSdkDirectory=D:\ChatGPT\MicrosoftJdk21"
-Get-ChildItem .\src\LogicCircuit.Android\bin\Debug -Recurse -Filter '*-Signed.apk'
-```
-
-如果构建报错，保留首个错误及其上下文；本版本还没有经过实际编译，不能保证命令首次执行就成功。
-
-### 5. 真机验收
-
-把构建成功的签名 APK 传到手机，使用 Android 的安装界面安装；也可在电脑获得手机 USB 调试授权后用 ADB 安装。手机运行本身不需要 Root 或持续连接电脑。
-
-打开 `LogicCircuit Core Pilot`，验收以下项目：
-
-1. 内核检查全部通过，失败项能显示诊断信息。
-2. 输入依次为 `00 → 01 → 10 → 11 → 00`，和/进位依次为 `0/0 → 1/0 → 1/0 → 0/1 → 0/0`。
-3. 多次切换输入和旋转屏幕，输出持续正确，输入状态恢复。
-4. 断开电脑，关闭后重新启动应用，仍能本地计算。
-
-只有这些步骤实际完成后，才能称这个内核切片已经在目标手机运行；仍不能称完整 LogicCircuit 已经移植。
-
-## Linux 构建
-
-安装 .NET 10 SDK、Android workload 和相应 SDK/JDK 后：
-
-```bash
-bash ./build-android.sh /absolute/path/to/android-sdk /absolute/path/to/jdk
-```
-
-两个路径参数可省略，让 .NET 工具使用其检测到的 SDK/JDK。路径必须指向真实安装位置；脚本不会替你下载依赖。
-
-## 继续移植的验收顺序
-
-1. **本工程编译与真机门级验证**：确认核心可脱离 WPF。
-2. **时序行为**：增加触发器、时钟、振荡诊断与 RAM/ROM；与 Windows 原版对比事件传播及状态。半加器通过不能证明时序仿真等价。
-3. **电路数据与导入**：分离模型中的 WPF 类型、沿用 XML 版本转换规则，导入真实 `.CircuitProject` 并构建网表。
-4. **画布与触摸**：绘制元件/连线，缩放平移、端点选择和吸附，增加运行/暂停与撤销。
-5. **保存往返**：手机编辑并导出后，Windows 原版能重新打开，结构与仿真结果一致。
-6. **大型项目**：用实际 8 位 CPU 等项目测试耗时、耗电、内存和触摸操作，而不是预先承诺大型电路性能。
-
-优先保留原文件兼容性。导入器遇到未支持的元件时应明确报出，不应丢弃元件后继续保存原文件。
-
-## 官方资料
-
-- LogicCircuit 源码与固定提交：https://github.com/eugenelepekhin/LogicCircuit/tree/aec3418df0e5028ce9cb8fd947f2d21a3b058a5f
-- WPF 平台限制：https://learn.microsoft.com/en-us/dotnet/desktop/wpf/overview/
-- .NET Android 安装：https://learn.microsoft.com/en-us/dotnet/android/getting-started/installation/net-android
-- Android SDK/JDK 依赖：https://learn.microsoft.com/en-us/dotnet/android/getting-started/installation/dependencies
-- Android 打包目标：https://learn.microsoft.com/en-us/dotnet/android/building-apps/build-targets
-- Android 项目属性：https://learn.microsoft.com/en-us/dotnet/android/building-apps/build-properties
-- Avalonia 平台支持：https://docs.avaloniaui.net/docs/supported-platforms
-- WPF 向 Avalonia 迁移：https://docs.avaloniaui.net/docs/migration/wpf
+固定上游提交为 `aec3418df0e5028ce9cb8fd947f2d21a3b058a5f`。源码、示例、电路音效与脚本依赖的来源分别列在许可证声明中。[上游源码](https://github.com/eugenelepekhin/LogicCircuit/tree/aec3418df0e5028ce9cb8fd947f2d21a3b058a5f) · [NOTICE](NOTICE) · [LICENSE](LICENSE)

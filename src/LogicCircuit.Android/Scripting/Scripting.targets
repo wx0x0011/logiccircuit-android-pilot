@@ -1,0 +1,14 @@
+<Project>
+  <ItemGroup>
+    <Reference Include="$(MSBuildThisFileDirectory)ThirdParty/*.dll">
+      <Private>true</Private>
+    </Reference>
+    <TrimmerRootAssembly Include="IronPython;IronPython.Modules;IronPython.SQLite;Microsoft.Dynamic;Microsoft.Scripting;Microsoft.Scripting.Metadata;Mono.Unix;System.CodeDom;LogicCircuit.Core" />
+    <AndroidAsset Include="$(MSBuildThisFileDirectory)ThirdParty/IPyLib.zip" LogicalName="python/IPyLib.zip" />
+    <AndroidAsset Include="$(MSBuildThisFileDirectory)ThirdParty/Licenses/*.txt" LogicalName="python/licenses/%(Filename)%(Extension)" />
+    <AndroidAsset Include="$(MSBuildThisFileDirectory)ThirdParty/NOTICE.md" LogicalName="python/NOTICE.md" />
+    <AndroidNativeLibrary Update="Scripting/ThirdParty/native/arm64-v8a/*.so" Abi="arm64-v8a">
+      <Link>lib/arm64-v8a/%(Filename)%(Extension)</Link>
+    </AndroidNativeLibrary>
+  </ItemGroup>
+</Project>

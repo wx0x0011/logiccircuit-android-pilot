@@ -1,0 +1,1 @@
+DeviceRegressionChecks.Run();

@@ -1,0 +1,5 @@
+<Project>
+  <ItemGroup>
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../LogicCircuit.Device.Checks/Fixtures/PhonePeripherals.CircuitProject" LogicalName="PhonePeripherals.CircuitProject" />
+  </ItemGroup>
+</Project>

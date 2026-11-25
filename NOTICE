@@ -1,23 +1,52 @@
-LogicCircuit Android core pilot
+LogicCircuit for Android
 
-This experimental, unofficial source distribution contains portions of LogicCircuit.
-Original work: Copyright 2026 LogicCircuit.org.
-Repository: https://github.com/eugenelepekhin/LogicCircuit
-Pinned upstream commit: aec3418df0e5028ce9cb8fd947f2d21a3b058a5f
-Upstream license notice is preserved in upstream/License.txt.
-Apache License 2.0 text is included in LICENSE.
+Original LogicCircuit work
+Copyright 2026 LogicCircuit.org.
+Upstream repository: https://github.com/eugenelepekhin/LogicCircuit
+Pinned upstream revision: aec3418df0e5028ce9cb8fd947f2d21a3b058a5f
+Upstream license: Apache License, Version 2.0
+The original notice is retained in upstream/License.txt. The license text is
+included in LICENSE. LogicCircuit for Android is an independent port.
 
-Modified upstream file: CircuitState.cs changes the probe collection/registration
-boundary from FunctionProbe to its UI-free Probe base class. The propagation and
-dirty-list algorithms are retained. All extracted source files have provenance
-headers and normalized encoding/line endings. Per-file identities and changes are
-recorded in src/LogicCircuit.Core/UPSTREAM.json.
+The sources in src/LogicCircuit.Core/Upstream were extracted from the pinned
+revision. Their upstream file identities and modifications are recorded in
+src/LogicCircuit.Core/UPSTREAM.json. The Android port supplies a portable probe
+boundary in CircuitState and an overload for a bounded propagation workload.
+The extracted files retain their provenance headers.
 
-New material: minimal resource strings, a snapshot probe adapter, a fixed
-half-adder facade, acceptance checks, the native Android validation activity,
-build scripts and documentation. New material is provided under Apache-2.0.
+The mobile editor and simulator include adaptations of the desktop project's
+file migrations, device geometry, pin and splitter layouts, signal propagation,
+memory behavior and byte encoding, sensor timing, LED matrices and graphics
+arrays. Other Android-side work includes the native drawing canvas and controls,
+storage integration, playback, project editor, analysis and export tools, script
+host, regression checks, Gradle/.NET build integration, and documentation.
+Android port contributions are provided under Apache-2.0 unless they carry
+other license notices.
 
-The Android project does not implement the full original editor, project import,
-project export, or all simulation components. No endorsement by the original
-author is implied. This package contains source only and no tested APK.
+Unmodified upstream resources included with the Android application
 
+- src/LogicCircuit.Android/Assets/Examples/digital-clock.CircuitProject
+  Source: Sources/LogicCircuit.UnitTest/Properties/Digital Clock.CircuitProject
+- src/LogicCircuit.Android/Assets/Examples/integer-calculator.CircuitProject
+  Source: Sources/LogicCircuit.UnitTest/Properties/IntegerCalculator.CircuitProject
+- src/LogicCircuit.Android/Resources/raw/logic_sound.wav
+  Source: Sources/LogicCircuit/Properties/default.wav
+
+The Android half-adder example and PhonePeripherals regression fixture were
+constructed for this port.
+
+Third-party components
+
+The script host includes IronPython 3.4.2 and the Dynamic Language Runtime
+1.3.5 under Apache-2.0. Mono.Unix and System.CodeDom carry MIT licenses. The
+packaged Python standard library carries the Python Software Foundation license
+and applicable notices in its individual modules. Exact file provenance and the
+corresponding notices are retained in
+src/LogicCircuit.Android/Scripting/ThirdParty/NOTICE.md and
+src/LogicCircuit.Android/Scripting/ThirdParty/Licenses/.
+The Android ARM64 Mono.Unix native library source revision and build
+instructions are recorded in src/LogicCircuit.Android/Scripting/ThirdParty/native/README.md.
+
+The Gradle Wrapper and its launcher scripts are distributed by the Gradle
+project under Apache-2.0, with their original notices.
+https://github.com/gradle/gradle

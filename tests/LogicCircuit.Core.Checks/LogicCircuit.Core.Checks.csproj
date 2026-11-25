@@ -8,4 +8,5 @@
   <ItemGroup>
     <ProjectReference Include="../../src/LogicCircuit.Core/LogicCircuit.Core.csproj" />
   </ItemGroup>
+  <Import Project="RegressionFixtures.props" />
 </Project>

@@ -7,8 +7,8 @@
     <SupportedOSPlatformVersion>33.0</SupportedOSPlatformVersion>
     <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
     <ApplicationId>org.rui.logiccircuit.corepilot</ApplicationId>
-    <ApplicationVersion>1</ApplicationVersion>
-    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>2</ApplicationVersion>
+    <ApplicationDisplayVersion>0.2.0</ApplicationDisplayVersion>
     <AndroidManifest>Properties/AndroidManifest.xml</AndroidManifest>
     <AndroidPackageFormats>apk</AndroidPackageFormats>
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
@@ -16,4 +16,12 @@
   <ItemGroup>
     <ProjectReference Include="../LogicCircuit.Core/LogicCircuit.Core.csproj" />
   </ItemGroup>
+  <PropertyGroup>
+    <RegressionDirectory>../../tests/LogicCircuit.Core.Checks</RegressionDirectory>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <Compile Include="$(RegressionDirectory)/*.cs" Exclude="$(RegressionDirectory)/Program.cs" Link="Diagnostics/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Import Project="$(RegressionDirectory)/RegressionFixtures.props" Condition="'$(Configuration)' == 'Debug'" />
+  <Import Project="Scripting/Scripting.targets" />
 </Project>

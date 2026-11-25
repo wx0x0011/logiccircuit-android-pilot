@@ -1,47 +1,36 @@
-# 验证记录
+# Android 移植验证
 
-日期：2026-11-25。
+本页记录 0.2.0 调试版（ARM64，Android 13 / API 33 起）的验证范围。之前安装在红魔上的 0.1.0 只有半加器，本版包含可编辑的多图纸工作台。
 
-## 交付状态
+## 在开发机复现
 
-**SOURCE ONLY / NOT COMPILED / NO APK / NOT DEVICE TESTED**
+从仓库根目录运行 `dotnet run --project tests/LogicCircuit.Core.Checks -c Release`。主机验证模式下，任一组失败时构建脚本返回非零退出码。本次最终构建时，Windows 应用控制拦截了新生成的主机测试程序。Android Studio 使用设备验证模式生成签名 APK，随后在手机的“项目 → 运行内核检查”中执行与开发机共享的六组回归，并用 Android 触摸事件、文件提供程序和画布检验平台行为。
 
-本文件记录实际完成的检查。`CoreChecks` 内含验收用例，但这些 C# 用例在制作本包的环境中没有执行。不得把源文件哈希或 XML 检查的通过当作仿真、Android 构建或手机运行成功。
-
-## 实际完成
-
-| 检查 | 结果与范围 |
+| 检查 | 已验证的行为 |
 | --- | --- |
-| 上游固定版本 | `aec3418df0e5028ce9cb8fd947f2d21a3b058a5f`；官方 Git tree 返回完整、未截断 |
-| 原始源文件来源 | 提取的 11 个文件逐一按原始 UTF-8 字节计算 Git blob SHA1，与 GitHub blob 身份核对一致 |
-| 正文变更 | 10 个文件仅增加来源头和规范化 BOM/换行；`CircuitState.cs` 额外把 `FunctionProbe` 类型边界改为 `Probe`；传播与门函数正文保留 |
-| 交付源码身份 | 清单中的 11 个本地 SHA-256 与交付源文件一致；清单的上游 blob 身份与主流程获取的固定版本树一致 |
-| 核心平台依赖扫描 | 提取的核心源码无 `System.Windows` 引用；核心 csproj 无 `UseWPF` 或第三方 NuGet 包引用 |
-| 项目结构 | 三个 csproj 与 Android manifest 可作为 XML 解析；ProjectReference 指向存在的工程；global.json 可解析 |
-| Android 配置静态审阅 | `net10.0-android`、ARM64、最低 API 33、manifest 路径、公开 launcher Activity、系统主题和核心接口接线一致 |
-| 脚本 | `bash -n build-android.sh` 通过；PowerShell 只作文本审阅，未执行 |
-| 独立源码审阅 | 未发现必须修复的具体 API、可见性、初始化顺序或检查预期错误；此结论不是编译证明 |
+| 原始门级内核 | 半加器四组输入、1,280 次连续更新、上游三态逻辑及探针快照 |
+| 项目兼容性 | 读写保留未知 XML 元素、跨图引用和界面设置。16 个桌面样例覆盖历史格式；编辑测试含复制、粘贴、分支连接与 ROM 位宽修改 |
+| 数字仿真 | 分线及合线、32 位信号、导线尺寸冲突、三态总线竞争、反馈与振荡、子电路实例各自拥有状态 |
+| 外设 | 7 组回归覆盖 ROM、双端口 RAM、读写边沿、保存和重开、点阵、显存、传感器、声音和键盘接线 |
+| 真值表及脚本 | 批量输入及命名输入输出，保留高阻态，拒绝不适用的时序真值表；桌面运行同一 IronPython 实现，验证数学、JSON、输入输出、保留会话、异常及电路测试 API |
+| HDL | 半加器导出的 NAND 网络计算出全部四组正确结果。独立 Verilog 解析器成功解析 NibbleCPU 的十个计算图，包含十个模块的 CPU_System。Nand2Tetris 的层次输出包含子文件，组合反馈会显示诊断 |
 
-## 尚未完成
+## NibbleCPU 对照
 
-- .NET 10 编译与依赖还原。
-- 五组 `CoreChecks.Run()` 的实际执行及其通过情况。
-- Android 工具链构建、签名和 APK 产物检查。
-- 红魔 7S Pro / Android 13 安装、启动、输入切换、旋转屏幕、离线运行。
-- 上游完整测试套件、原版电路文件导入/保存、时序仿真与大型 CPU 性能测试。
+对本机已有的 11 张图纸工程 `NibbleCPU.CircuitProject`，测试驱动把桌面工程自己的 `test_native.py` 向量送入本版 C# 仿真核心，并与其 `native-test-results.json` 对照。共通过 **963 项断言**，含 MUX、加法器、译码器、触发器、寄存器、程序 ROM、CPU 指令及整机运行。13 个周期的 PC、累加器、输出及停机信号逐项一致，输出顺序为 **3 → 2 → 1 → 0**。这是在开发机上运行的测试。
 
-制作环境未找到 `dotnet`、`csc`、`mcs`、`mono`、Android SDK 或 `adb`，也没有连接目标手机。因此包内没有编译日志或 APK。
+复现命令为 `dotnet run -c Release --project tests/LogicCircuit.NibbleCpu.Checks -- "<NibbleCPU 工程、原始测试脚本和基准文件所在目录>"`。该程序只读输入文件，并核对基准中的每个周期。
 
-## 待运行的检查
+## 红魔 7S Pro 实机
 
-`CoreChecks.Run()` 包括：
+在 Android Studio 的 USB 真机镜像中，打开工作台的半加器，单指将异或门拖到右上。两条输入线和一条输出线同步跟随。用系统文件选择器另存为 `Download/半加器.CircuitProject`，从同一位置重新打开后，元件相对位置和连线保留。点按输入 A 和 B，依次观察到 (S,C) 为 (0,0)、(1,0)、(0,1)、(1,0)。手机系统文件选择器也成功导入了桌面 NibbleCPU，并显示 `00 CPU Demo` 图纸。
 
-1. 半加器四种二进制输入与初始输出。
-2. 1,280 次连续输入设置，确认返回 `00` 后状态正常。
-3. 九种 `Off/On0/On1` 输入组合的 AND/XOR 行为和字符表示。
-4. 九种三态组合输入的合并行为。
-5. 无界面探针的注册、传播后采样、不变输入、返回快照隔离。
+同一台手机覆盖安装最终 APK 后，通过 5/5 组内核检查、6/6 组完整回归及 9/9 组触摸与导出检查。多指、抬指接管、系统取消及折线吸附通过 Android MotionEvent 派发测试。手机的原生文件提供程序通过较短内容覆写并重新读取的检查，300 通道示波器通过最后一行滚动、采样和绘制检查。富文本选区样式、段落和嵌入图片通过读写验证。
 
-这些预期保留上游特殊三态语义，例如 `AND(Off, Off) = On1`。它们不是对通用四态数字仿真标准的符合性测试，也不能证明完整时序电路已经迁移。
+在手机上打开 NibbleCPU 的“测量工具 → Python 控制台”，从 Downloads 加载工程原始测试脚本的 Android 副本。该副本仅将报告输出目录改为当前工作目录。IronPython 3.4.2 实际输出 `Native tests: PASS; assertions=963`。返回编辑器后，手机停留在 `00 CPU Demo`。
 
-构建及真机验收操作见 `README.zh-CN.md`。后续真正执行时，应补充 SDK 版本、构建日志、设备 Android 版本和检查输出，而不是预先勾选通过。
+本次真机测试安装包为 `artifacts/logiccircuit-android-debug.apk`（29,306,892 字节），SHA-256 为 `694d23a7c19d769a800b03ebaa992822b950638f39429c653f4ca2631d61c9ba`。
+
+## 桌面功能对照范围
+
+工作台覆盖原生工程读写、触控编辑、多图纸和层次仿真、外设、测量和导出。Windows WPF 窗口自动化脚本需要调整为 Android 控制台提供的接口。桌面插件、自定义界面、所有硬件与第三方 HDL 工具链尚未逐项验收。支持的编辑操作和手势见 README.zh-CN.md。

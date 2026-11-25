@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ConsoleScripting>../../src/LogicCircuit.Android/Scripting/</ConsoleScripting>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/LogicCircuit.Core/LogicCircuit.Core.csproj" />
+    <Compile Include="$(ConsoleScripting)ScriptApp.cs" Link="ScriptApp.cs" />
+    <Reference Include="$(ConsoleScripting)ThirdParty/*.dll" Private="true" />
+    <None Include="$(ConsoleScripting)ThirdParty/IPyLib.zip" Link="IPyLib.zip" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="RunSuite.py" LogicalName="RunSuite.py" />
+  </ItemGroup>
+</Project>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-  <application android:label="LogicCircuit Core Pilot"
+  <application android:label="LogicCircuit" android:icon="@drawable/logiccircuit_icon"
                android:allowBackup="false"
                android:supportsRtl="true" />
 </manifest>
