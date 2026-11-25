@@ -1,0 +1,23 @@
+LogicCircuit Android core pilot
+
+This experimental, unofficial source distribution contains portions of LogicCircuit.
+Original work: Copyright 2026 LogicCircuit.org.
+Repository: https://github.com/eugenelepekhin/LogicCircuit
+Pinned upstream commit: aec3418df0e5028ce9cb8fd947f2d21a3b058a5f
+Upstream license notice is preserved in upstream/License.txt.
+Apache License 2.0 text is included in LICENSE.
+
+Modified upstream file: CircuitState.cs changes the probe collection/registration
+boundary from FunctionProbe to its UI-free Probe base class. The propagation and
+dirty-list algorithms are retained. All extracted source files have provenance
+headers and normalized encoding/line endings. Per-file identities and changes are
+recorded in src/LogicCircuit.Core/UPSTREAM.json.
+
+New material: minimal resource strings, a snapshot probe adapter, a fixed
+half-adder facade, acceptance checks, the native Android validation activity,
+build scripts and documentation. New material is provided under Apache-2.0.
+
+The Android project does not implement the full original editor, project import,
+project export, or all simulation components. No endorsement by the original
+author is implied. This package contains source only and no tested APK.
+

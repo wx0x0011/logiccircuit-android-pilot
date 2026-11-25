@@ -1,0 +1,119 @@
+{
+  "upstream_repository": "https://github.com/eugenelepekhin/LogicCircuit",
+  "upstream_commit": "aec3418df0e5028ce9cb8fd947f2d21a3b058a5f",
+  "upstream_license_path": "Sources/License.txt",
+  "upstream_license": "Apache-2.0",
+  "validation_status": "Source hashes and declared source changes checked; C# compilation and runtime tests NOT executed.",
+  "files": [
+    {
+      "upstream_path": "Sources/LogicCircuit/Function/State.cs",
+      "upstream_url": "https://github.com/eugenelepekhin/LogicCircuit/blob/aec3418df0e5028ce9cb8fd947f2d21a3b058a5f/Sources/LogicCircuit/Function/State.cs",
+      "upstream_blob_sha1": "b7c966ddaad3fc4d3a6311225bf48714ba76234f",
+      "upstream_sha256": "219327b89350b3c801284b082a334b3a32f5703d4eb10de5ee542bdb19d180ea",
+      "upstream_bytes": 195,
+      "local_path": "src/LogicCircuit.Core/Upstream/State.cs",
+      "local_sha256": "2f9494ecd1782d5dd3f96f56cbce4d90812a8cb61b7e1861cd6b1bcf6eef1584",
+      "changes": "Added provenance header; normalized UTF-8 BOM and line endings. Algorithm unchanged."
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Function/CircuitFunction.cs",
+      "upstream_url": "https://github.com/eugenelepekhin/LogicCircuit/blob/aec3418df0e5028ce9cb8fd947f2d21a3b058a5f/Sources/LogicCircuit/Function/CircuitFunction.cs",
+      "upstream_blob_sha1": "4d445e3d5b3d9d2e6d6a2f2370baefcecc221511",
+      "upstream_sha256": "6c2ba6b6abfba690aeee70f8aa92e9c66d74bd8c42f19f66efd10ec359541415",
+      "upstream_bytes": 8598,
+      "local_path": "src/LogicCircuit.Core/Upstream/CircuitFunction.cs",
+      "local_sha256": "abbfc8d36c61cccfc6d93d7d0b80b79274d3b1bf5bc0c4fd8b7f086df2c3e7d5",
+      "changes": "Added provenance header; normalized UTF-8 BOM and line endings. Algorithm unchanged."
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Function/CircuitState.cs",
+      "upstream_url": "https://github.com/eugenelepekhin/LogicCircuit/blob/aec3418df0e5028ce9cb8fd947f2d21a3b058a5f/Sources/LogicCircuit/Function/CircuitState.cs",
+      "upstream_blob_sha1": "8d0a094de0d4a694e428c58de3bc483c04d3a509",
+      "upstream_sha256": "ebec1720b7323065cfe30c45f5056fca1f17901779d760121037080ac22fb3fc",
+      "upstream_bytes": 9733,
+      "local_path": "src/LogicCircuit.Core/Upstream/CircuitState.cs",
+      "local_sha256": "8b354ee99ee664272ce875dbe09c4bcd82f34c6752742373ce829057b52ed02f",
+      "changes": "Replaced FunctionProbe with the UI-free Probe base type in registration/list APIs; added provenance header; normalized UTF-8 BOM and line endings. Evaluation and DirtyList algorithms unchanged."
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Function/FunctionAnd.cs",
+      "upstream_url": "https://github.com/eugenelepekhin/LogicCircuit/blob/aec3418df0e5028ce9cb8fd947f2d21a3b058a5f/Sources/LogicCircuit/Function/FunctionAnd.cs",
+      "upstream_blob_sha1": "4dff3ddd00a199ee16aef9298ea9657fe240fb16",
+      "upstream_sha256": "3808c57c4d6a576d2668cd511ad91c8ebb4ae19e834d1768afb2d7cae9e5d6ef",
+      "upstream_bytes": 4747,
+      "local_path": "src/LogicCircuit.Core/Upstream/FunctionAnd.cs",
+      "local_sha256": "ab5ac7c92c4c82bd52a4b251ff37a54736094c27171b82fb04a38d2eb3d0fe8c",
+      "changes": "Added provenance header; normalized UTF-8 BOM and line endings. Algorithm unchanged."
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Function/FunctionXor.cs",
+      "upstream_url": "https://github.com/eugenelepekhin/LogicCircuit/blob/aec3418df0e5028ce9cb8fd947f2d21a3b058a5f/Sources/LogicCircuit/Function/FunctionXor.cs",
+      "upstream_blob_sha1": "797c21f0675648b24d9f28f9c2e94ebfe33c6865",
+      "upstream_sha256": "fb804013408c3f9f709de20166625f00623336a4e0317cb63e4f310e32e3d4cf",
+      "upstream_bytes": 879,
+      "local_path": "src/LogicCircuit.Core/Upstream/FunctionXor.cs",
+      "local_sha256": "a4c5044dd10841d80e1f3db714b7186991f62c5921b5ef4ea5d68e7b13404cf3",
+      "changes": "Added provenance header; normalized UTF-8 BOM and line endings. Algorithm unchanged."
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Function/FunctionTriStateGroup.cs",
+      "upstream_url": "https://github.com/eugenelepekhin/LogicCircuit/blob/aec3418df0e5028ce9cb8fd947f2d21a3b058a5f/Sources/LogicCircuit/Function/FunctionTriStateGroup.cs",
+      "upstream_blob_sha1": "6a8203a4b959b8a81d740ee06dd1cd7073069659",
+      "upstream_sha256": "353cad353c3915259cd2a4a8b8bc84d1e99164840453ce4b33e853429f6ea9ba",
+      "upstream_bytes": 585,
+      "local_path": "src/LogicCircuit.Core/Upstream/FunctionTriStateGroup.cs",
+      "local_sha256": "24f4b8d50bef5c683ff5fdf7f8703f7e455781265073de649e4f0a35bf681656",
+      "changes": "Added provenance header; normalized UTF-8 BOM and line endings. Algorithm unchanged."
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Function/IFunctionClock.cs",
+      "upstream_url": "https://github.com/eugenelepekhin/LogicCircuit/blob/aec3418df0e5028ce9cb8fd947f2d21a3b058a5f/Sources/LogicCircuit/Function/IFunctionClock.cs",
+      "upstream_blob_sha1": "759926c374ef9c23e793ece8c02ff4e500bf1848",
+      "upstream_sha256": "31998878eb7cba5704c7f791aa575dd1352620c59c38fe55918b70c89ce1f4f9",
+      "upstream_bytes": 105,
+      "local_path": "src/LogicCircuit.Core/Upstream/IFunctionClock.cs",
+      "local_sha256": "7dc4589295f5a0e023790d7093a2fe5cb7ffe51816c9ae46e76d274891e6ede3",
+      "changes": "Added provenance header; normalized UTF-8 BOM and line endings. Algorithm unchanged."
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Function/OneBitConst.cs",
+      "upstream_url": "https://github.com/eugenelepekhin/LogicCircuit/blob/aec3418df0e5028ce9cb8fd947f2d21a3b058a5f/Sources/LogicCircuit/Function/OneBitConst.cs",
+      "upstream_blob_sha1": "5726af373300b02e4f8e1d4e9b98568af1917731",
+      "upstream_sha256": "96c6856a0565bdf5a63dcfeb268f65da56a6fdf3b480e5cf8dcd9dfd5120228f",
+      "upstream_bytes": 661,
+      "local_path": "src/LogicCircuit.Core/Upstream/OneBitConst.cs",
+      "local_sha256": "0e045ab6243cb662de6c4790d3b9a66a79d0827fc500409be287ce5ab9b6548d",
+      "changes": "Added provenance header; normalized UTF-8 BOM and line endings. Algorithm unchanged."
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Function/Probe.cs",
+      "upstream_url": "https://github.com/eugenelepekhin/LogicCircuit/blob/aec3418df0e5028ce9cb8fd947f2d21a3b058a5f/Sources/LogicCircuit/Function/Probe.cs",
+      "upstream_blob_sha1": "f51d5b1512e450d11a29ae8f23574fe3d07d7ecc",
+      "upstream_sha256": "3bbe195d0543bd25b4e1eb48b8933d5c129952e68c0a638ae2b3458d0f51bd33",
+      "upstream_bytes": 1343,
+      "local_path": "src/LogicCircuit.Core/Upstream/Probe.cs",
+      "local_sha256": "f750eadf1e31eddae47819e207bdcd42311fe3f5cf74032366898b633a886b8b",
+      "changes": "Added provenance header; normalized UTF-8 BOM and line endings. Algorithm unchanged."
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/Tracer.cs",
+      "upstream_url": "https://github.com/eugenelepekhin/LogicCircuit/blob/aec3418df0e5028ce9cb8fd947f2d21a3b058a5f/Sources/LogicCircuit/Tracer.cs",
+      "upstream_blob_sha1": "f3a43b600427379e1de0da4499d37b23e029ec1b",
+      "upstream_sha256": "2c88563d612afb4edeea7062083b34ae4514fbec963a67f0d80acc90ec13263f",
+      "upstream_bytes": 4910,
+      "local_path": "src/LogicCircuit.Core/Upstream/Tracer.cs",
+      "local_sha256": "5ba156b12f11cb5730b72c54bd5359232184dc670a5fd3e2d9b682fccbafd14e",
+      "changes": "Added provenance header; normalized UTF-8 BOM and line endings. Algorithm unchanged."
+    },
+    {
+      "upstream_path": "Sources/LogicCircuit/CircuitException.cs",
+      "upstream_url": "https://github.com/eugenelepekhin/LogicCircuit/blob/aec3418df0e5028ce9cb8fd947f2d21a3b058a5f/Sources/LogicCircuit/CircuitException.cs",
+      "upstream_blob_sha1": "d357d6d3f66deb932834d7cda8461e8afe4a944b",
+      "upstream_sha256": "d57b3e4fa6a8db3d11e3149579d9345abceefaba3b1f10d1bef8978736f998c2",
+      "upstream_bytes": 2276,
+      "local_path": "src/LogicCircuit.Core/Upstream/CircuitException.cs",
+      "local_sha256": "10133ecbf20afe2c49b70c6df3655f1ac2825604feba6f8e55b5b8effb3422e9",
+      "changes": "Added provenance header; normalized UTF-8 BOM and line endings. Algorithm unchanged."
+    }
+  ]
+}
