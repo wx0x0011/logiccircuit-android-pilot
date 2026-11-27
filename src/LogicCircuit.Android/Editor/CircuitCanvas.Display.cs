@@ -39,8 +39,7 @@ public sealed partial class CircuitCanvas
         if (children.Length == 0) DrawBody(c,element,w,h,runtimeId);
         else
         {
-            Fill(Device); c.DrawRect(0,0,w,h,paint);
-            Stroke(Ink, Math.Max(density,view.Scale*.045f)); c.DrawRect(0,0,w,h,paint);
+            DrawDeviceFrame(c,"Display",w,h,Math.Max(.8f*density,view.Scale/18),false);
             foreach (var child in children)
             {
                 Guid? instance = runtimeId.HasValue ? simulation?.ResolveDisplayChild(runtimeId.Value,child.Element.Id) : null;

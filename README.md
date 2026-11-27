@@ -4,15 +4,17 @@ A touch editor and simulator for LogicCircuit `.CircuitProject` files. Open a de
 
 [中文使用与构建指南](README.zh-CN.md)
 
-## Try the half adder
+## Start on the touch canvas
 
-1. Open **⋮ → 示例电路 → 半加器**. Press **运行**, then tap **A** and **B** on the canvas. One active input gives **S = 1, C = 0**. Both active inputs give **S = 0, C = 1**.
-2. Press **停止**, choose **选择**, and drag the middle of a gate to move it. Attached wire endpoints follow. Drag empty space to pan, pinch to zoom, or press **全图** to fit the drawing.
-3. Choose **＋ 元件**, pick a part, and tap the grid to place it. Use **连线** to connect endpoints. Use **⋮ → 另存为…** to choose where Android saves the project.
+On first launch, **Circuit Project** opens to an empty sheet named **Main**. Later launches restore your local draft. The **Project** panel starts open in portrait and landscape. Drag its right divider to resize it. Tap **Project** to collapse the panel and **Project ›** above the canvas to reopen it.
+
+1. To draw on the blank sheet, long-press a component in the panel, drag it onto the grid, and release. You can also tap the component, then tap its destination. Drag the middle of a placed component to move it with its connected wire ends. Use **Edit → Wire Tool** to connect pins. Tap empty grid points along the route to add bends.
+2. To try a working circuit, choose **File → Examples → 半加器** (half adder). Tap the power button at the bottom right, then tap **A** and **B** on the canvas. With just one input on, **S = 1, C = 0**. With both on, **S = 0, C = 1**. Tap the power button again to edit.
+3. Drag empty space with the selection tool to pan. Pinch or drag the bottom-right **Zoom** slider to change scale. Tap the percentage to return to 100%, or use **Tools → Zoom to Fit** to show the whole circuit. Use **File → Save As…** to pick a destination, and **File → Open** to reopen the saved project.
 
 ## Build and install
 
-Use .NET 10 SDK with the Android workload, Android SDK platform 36 and build tools, JDK 21, and the included Gradle wrapper. In Android Studio, open the repository root containing `settings.gradle`, sync the project, select **Build LogicCircuit APK**, and run the configuration. By default it runs the host regression checks before signing and copying the debug APK. For on-device verification, set `logiccircuit.verificationTarget=device` in `local.properties` or run Gradle with `-PverificationTarget=device`. Install the debug APK and choose **⋮ → 运行内核检查** to run the shared suites on Android.
+Use .NET 10 SDK with the Android workload, Android SDK platform 36 and build tools, JDK 21, and the included Gradle wrapper. In Android Studio, open the repository root containing `settings.gradle`, sync the project, select **Build LogicCircuit APK**, and run the configuration. By default it runs the host regression checks before signing and copying the debug APK. For on-device verification, set `logiccircuit.verificationTarget=device` in `local.properties` or run Gradle with `-PverificationTarget=device`. Install the debug APK and choose **Help → Core Checks** to run the shared suites on Android.
 
 The same build is available from PowerShell at the repository root.
 
@@ -30,7 +32,7 @@ The phone must have USB debugging enabled and authorize the computer for ADB ins
 | Project files | Open and save native XML, multiple sheets, reusable subcircuits, import of a sheet and its dependencies from another project, named pins, and migration of older supported files. |
 | Drawing | Grid placement, drag, rotation, reconnection of wire endpoints, multi-selection, clipboard, undo/redo, search, and PNG export. |
 | Simulation | Three-state signals, combinational and feedback circuits, manual and automatic clocks, buses, splitters, ROM/RAM including dual read ports, sensors, displays, and sound. |
-| Instruments | Probe history, paged combinational truth tables, Verilog and Nand2Tetris HDL export for representable circuits, and an IronPython console with a circuit tester. |
+| Instruments | **Circuit → Truth Table** pages through input combinations. **Tools → Oscilloscope** shows probe history. **Tools → IronPython Console** opens a script session with a circuit tester. **File → Export HDL…** exports supported circuits as Verilog or Nand2Tetris HDL. |
 | Examples | A wired half adder and the upstream digital clock and integer calculator. |
 
 Truth tables accept up to 16 total input bits. The oscilloscope retains 128 samples. A circuit with feedback or state requires stepping the simulation to observe its behavior. HDL target restrictions are reported during export. Android uses its own touch controls, storage picker, audio playback, and script host. Desktop WPF user-interface automation and Windows-specific Python modules are outside this host's API.

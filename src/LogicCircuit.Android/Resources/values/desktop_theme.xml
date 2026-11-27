@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="LogicCircuitDesktopTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">#FFFFFF</item>
+    <item name="android:colorAccent">#35799B</item>
+    <item name="android:statusBarColor">#EAF4F5</item>
+    <item name="android:navigationBarColor">#F1EFEF</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:windowLightNavigationBar">true</item>
+  </style>
+</resources>

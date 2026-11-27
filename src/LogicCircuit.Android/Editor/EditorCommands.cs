@@ -26,19 +26,15 @@ public sealed partial class MainActivity
         var ids=canvas.SelectedIds.ToArray();
         if(ids.Length>0)
         {
-            void Copy(){clipboard=Sheet.CopySelection(ids);Notify($"已复制 {ids.Length} 个对象");}
-            actions.Add(("复制所选",Copy));
-            actions.Add(("剪切所选",()=>{Copy();DeleteSelection();}));
+            actions.Add(("复制所选",()=>CopySelected(false)));
+            actions.Add(("剪切所选",()=>CopySelected(true)));
             actions.Add(("旋转所选元件 90°",()=>Edit(()=>{
                 foreach(var e in Sheet.Elements.Where(e=>ids.Contains(e.Id)).ToArray()) Sheet.Rotate(e.Id);
             })));
             actions.Add(("删除所选",DeleteSelection));
             actions.Add(("取消选择",()=>{canvas.SetSelection(Array.Empty<Guid>());SetTool(CanvasTool.Select);}));
         }
-        if(clipboard!=null) actions.Add(("粘贴到网格…",()=>{
-            placingKind=null;placingSheet=null;pasting=true;
-            canvas.SetSelection(Array.Empty<Guid>());SetTool(CanvasTool.Place);
-        }));
+        if(clipboard!=null) actions.Add(("粘贴到网格…",PasteAtPoint));
         Menu("选择与编辑",actions);
     }
 

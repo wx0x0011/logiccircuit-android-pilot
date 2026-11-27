@@ -77,7 +77,18 @@ public sealed partial class MainActivity
 
     private void ContinueReplace(string action)
     {
-        if(action=="open")
+        if(action=="exit")
+        {
+            // A changed revision here means the user chose to discard it in RequestReplace.
+            if(changed && File.Exists(DraftPath)) File.Delete(DraftPath);
+            Finish();
+        }
+        else if(action.StartsWith("recent:",StringComparison.Ordinal))
+        {
+            var uri=AndroidUri.Parse(action["recent:".Length..]);
+            if(uri!=null) _=ReadFile(uri);
+        }
+        else if(action=="open")
         {
             var intent = new Intent(Intent.ActionOpenDocument);
             intent.AddCategory(Intent.CategoryOpenable);
@@ -159,6 +170,7 @@ public sealed partial class MainActivity
             var opened=await Task.Run(()=>EditorDocumentIo.Load(ContentResolver!, uri));
             if(IsDestroyed)return;
             Replace(opened,uri.ToString());
+            RememberRecent(uri.ToString()!);
             Notify("已打开 "+document.Name);
         }
         catch(Exception ex) {if(!IsDestroyed) Message("打开失败",ex.Message);}
@@ -181,6 +193,7 @@ public sealed partial class MainActivity
             await Task.Run(()=>EditorDocumentIo.Write(ContentResolver!, uri, snapshot));
             if(IsDestroyed)return;
             sourceUri=uri.ToString();
+            RememberRecent(sourceUri!);
             lastSavedRevision=revision;
             RefreshControls(); SaveDraft();
             saved=true; Notify("已保存 "+document.Name);

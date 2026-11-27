@@ -38,6 +38,8 @@ public sealed partial class CircuitCanvas : View
     public event Action<int, int>? PlaceRequested;
     public event Action<Guid, bool>? InputChanged;
     public event Action<Guid>? OpenRequested;
+    public event Action<float>? ZoomPercentChanged;
+    public float ZoomPercent => view.ZoomPercent;
 
     public CircuitCanvas(Context context) : this(context, null) { }
 
@@ -46,6 +48,7 @@ public sealed partial class CircuitCanvas : View
         density = renderDensity ?? Resources?.DisplayMetrics?.Density ?? 1;
         touchSlop = ViewConfiguration.Get(context)?.ScaledTouchSlop ?? (int)(8 * density);
         view = new CircuitViewport(density);
+        view.ZoomChanged+=percent=>ZoomPercentChanged?.Invoke(percent);
         Clickable = true;
         Focusable = true;
         ContentDescription = "电路画布";
@@ -128,6 +131,8 @@ public sealed partial class CircuitCanvas : View
         foreach (var wire in wires) { Count(wire.A); Count(wire.B); }
         foreach (var symbol in symbols) foreach (var pin in symbol.Pins) Count(pin.Point);
         junctions = branches.Where(pair => pair.Value >= 3).Select(pair => pair.Key).ToArray();
+        diagramBounds=ContentBounds();
+        PreviewPaletteDrop(null);
         if (changed) SelectedId = null;
         else if (selection.Count > 0)
             SetSelection(symbols.Select(s => s.Element.Id).Concat(wires.Select(w => w.Id)).Where(selection.Contains));
@@ -147,8 +152,8 @@ public sealed partial class CircuitCanvas : View
     {
         if (Width <= 0 || Height <= 0) { fitPending = true; return; }
         fitPending = false;
-        var (left, top, right, bottom) = ContentBounds();
-        view.Fit(left, top, right, bottom, Width, Height);
+        if (symbols.Length==0 && wires.Length==0) view.Reset();
+        else view.Fit(diagramBounds.Left,diagramBounds.Top,diagramBounds.Right,diagramBounds.Bottom,Width,Height);
         Invalidate();
     }
 
@@ -179,6 +184,12 @@ public sealed partial class CircuitCanvas : View
         Invalidate();
     }
 
+    public void SetZoomPercent(float percent)
+    {
+        view.SetZoomPercent(percent,Width/2f,Height/2f);
+        Invalidate();
+    }
+
     protected override void OnSizeChanged(int w, int h, int oldw, int oldh)
     {
         base.OnSizeChanged(w, h, oldw, oldh);
@@ -188,7 +199,7 @@ public sealed partial class CircuitCanvas : View
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { ReleaseBitmaps(); ReleaseNotes(); paint.Dispose(); gatePath.Dispose(); }
+        if (disposing) { ReleaseBitmaps(); ReleaseNotes(); ReleaseShaders(); paint.Dispose(); gatePath.Dispose(); }
         base.Dispose(disposing);
     }
 }

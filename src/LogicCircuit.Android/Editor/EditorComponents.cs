@@ -47,12 +47,7 @@ public sealed partial class MainActivity
     {
         if(tool!=CanvasTool.Place)return;
         if(pasting && clipboard!=null) { IReadOnlyList<Guid>? inserted=null;Edit(()=>inserted=Sheet.PasteSelection(clipboard,new(x,y))); if(inserted!=null){SetTool(CanvasTool.Select);canvas.SetSelection(inserted);}return; }
-        Guid? selected=null;
-        Edit(()=>{
-            if(placingSheet.HasValue) selected=Sheet.AddSubcircuit(placingSheet.Value,new(x,y)).Id;
-            else if(placingKind!=null) selected=Sheet.Add(placingKind,new(x,y),placingKind=="TextNote"?"注释":null).Id;
-        });
-        if(selected.HasValue) {SetTool(CanvasTool.Select);canvas.SelectedId=selected;}
+        PlacePalettePart(placingKind,placingSheet,new(x,y));
     }
 
     private void DeleteSelection()

@@ -6,16 +6,19 @@ namespace LogicCircuit.AndroidPilot;
 
 public sealed partial class CircuitCanvas
 {
-    private static readonly Color Paper = Color.Rgb(17, 26, 39);
-    private static readonly Color Grid = Color.Rgb(57, 74, 89);
-    private static readonly Color Device = Color.Rgb(30, 46, 62);
-    private static readonly Color Ink = Color.Rgb(193, 213, 225);
-    private static readonly Color Dim = Color.Rgb(123, 148, 166);
-    private static readonly Color Copper = Color.Rgb(134, 164, 182);
-    private static readonly Color High = Color.Rgb(100, 220, 193);
-    private static readonly Color Floating = Color.Rgb(172, 150, 206);
-    private static readonly Color Accent = Color.Rgb(255, 191, 102);
+    private static readonly Color Paper = Color.Rgb(239,239,239);
+    private static readonly Color Grid = Color.Rgb(85,85,85);
+    private static readonly Color Device = Color.White;
+    private static readonly Color Ink = Color.Rgb(18,18,18);
+    private static readonly Color Dim = Color.Rgb(73,79,85);
+    private static readonly Color Copper = Color.Black;
+    private static readonly Color High = Color.Rgb(0,112,40);
+    private static readonly Color Floating = Color.Rgb(98,63,145);
+    private static readonly Color Fault = Color.Rgb(182,22,32);
+    private static readonly Color Accent = Color.Rgb(180,17,161);
     private readonly Dictionary<Guid, (object Memory, long Revision, Bitmap Bitmap)> bitmaps = new();
+    private (float Step,float X,float Y,int W,int H) gridTile;
+    private float[] gridDots=[];
 
     private void Stroke(Color color, float width)
     {
@@ -41,7 +44,7 @@ public sealed partial class CircuitCanvas
     private Color SignalColor(string? value)
     {
         if (string.IsNullOrEmpty(value)) return Copper;
-        if (value.Contains('?')) return Accent;
+        if (value.Contains('?')) return Fault;
         if (value.Contains('z', StringComparison.OrdinalIgnoreCase)) return Floating;
         return value.Trim('0').Length > 0 ? High : Dim;
     }
@@ -65,18 +68,32 @@ public sealed partial class CircuitCanvas
         foreach (var symbol in symbols) DrawSymbol(c,symbol);
         DrawPortLabels(c);
         DrawPreview(c);
+        DrawPalettePreview(c);
+        DrawScrollbars(c);
     }
 
     private void DrawGrid(Canvas c)
     {
         float step = view.Scale;
-        while (step < 13 * density) step *= 2;
+        while (step < 7 * density) step *= 2;
         float sx = view.OffsetX % step, sy = view.OffsetY % step;
         if (sx < 0) sx += step;
         if (sy < 0) sy += step;
-        Fill(Grid);
-        for (float y = sy; y < Height; y += step)
-            for (float x = sx; x < Width; x += step) c.DrawCircle(x,y,density * .78f,paint);
+        float dot=Math.Clamp(view.Scale/52,.34f*density,1.15f*density);
+        var next=(step,sx,sy,Width,Height);
+        if (gridTile!=next)
+        {
+            int cols=Math.Max(0,(int)Math.Ceiling((Width-sx)/step));
+            int rows=Math.Max(0,(int)Math.Ceiling((Height-sy)/step));
+            if (gridDots.Length!=2*cols*rows) gridDots=new float[2*cols*rows];
+            int i=0;
+            for (int y=0;y<rows;y++) for (int x=0;x<cols;x++)
+            { gridDots[i++]=sx+x*step; gridDots[i++]=sy+y*step; }
+            gridTile=next;
+        }
+        Stroke(Grid,dot*2); paint.StrokeCap=Paint.Cap.Square;
+        c.DrawPoints(gridDots,paint);
+        paint.StrokeCap=Paint.Cap.Round;
     }
 
     private GridPoint MovedPin(GridPoint p)
@@ -106,7 +123,8 @@ public sealed partial class CircuitCanvas
             Math.Min(ax,bx) > Width + 8 || Math.Min(ay,by) > Height + 8) return;
         labelWires.Add((ax,ay,bx,by));
         var color = active ? Accent : SignalColor(simulation?.ReadWire(wire.Id));
-        Stroke(color, density * (active ? 2.9f : 1.65f));
+        float stroke=Math.Clamp(view.Scale/18,.85f*density,2.4f*density);
+        Stroke(color,active ? stroke+1.1f*density : stroke);
         c.DrawLine(ax,ay,bx,by,paint);
         if (active && selection.Count == 1)
         {
@@ -123,7 +141,7 @@ public sealed partial class CircuitCanvas
         if (gesture == Gesture.Marquee && moved)
         {
             float l=Math.Min(downX,lastX),r=Math.Max(downX,lastX),t=Math.Min(downY,lastY),b=Math.Max(downY,lastY);
-            Fill(Color.Argb(38,255,191,102)); c.DrawRect(l,t,r,b,paint);
+            Fill(Color.Argb(38,204,26,186)); c.DrawRect(l,t,r,b,paint);
             Stroke(Accent,density); c.DrawRect(l,t,r,b,paint);
         }
         if (route.Count>0 || gesture == Gesture.Wire && grabbedWire == null || gesture == Gesture.Pin && moved)
@@ -176,8 +194,11 @@ public sealed partial class CircuitCanvas
         foreach (var pin in s.Pins)
         {
             float x = view.X((float)pin.Point.X + dx), y = view.Y((float)pin.Point.Y + dy);
-            float radius = Math.Clamp(view.Scale * .105f, .9f*density, 4*density);
-            Fill(pin.IsOutput ? High : Ink); c.DrawCircle(x,y,radius,paint);
+            float radius = Math.Clamp(view.Scale/6, .85f*density, 8*density);
+            bool inverted=pin.IsOutput && s.Element.Inverted && s.Element.Kind is "And" or "Or" or "Xor" or "Not";
+            var pinColor=simulation==null ? Copper : SignalColor(simulation.ReadAt(pin.Point));
+            Fill(inverted ? Device : pinColor); c.DrawCircle(x,y,radius,paint);
+            if (inverted) { Stroke(pinColor,Math.Max(.8f*density,view.Scale/18)); c.DrawCircle(x,y,radius,paint); }
             if (s.Element.Kind == "Subcircuit" && view.Scale >= 10 * density && !string.IsNullOrWhiteSpace(pin.Name))
             {
                 float pad = radius + 2*density, font = Math.Min(view.Scale * .45f, 10*density);
@@ -202,58 +223,19 @@ public sealed partial class CircuitCanvas
         }
         string signal = runtimeId.HasValue ? simulation?.ReadSymbol(runtimeId.Value) ?? "" : "";
         bool gate = kind is "And" or "Or" or "Xor" or "Not" or "TriState1" or "TriState2";
-        if (gate)
-        {
-            gatePath.Reset();
-            if (kind == "And")
-            {
-                gatePath.MoveTo(l,t); gatePath.LineTo(cx,t);
-                gatePath.CubicTo(r,t,r,cy*.87f,r,cy);
-                gatePath.CubicTo(r,b,cx+(r-cx)*.35f,b,cx,b); gatePath.LineTo(l,b);
-            }
-            else if (kind is "Or" or "Xor")
-            {
-                float lip = (r-l)*.16f, gx = kind == "Xor" ? l + lip : l;
-                gatePath.MoveTo(gx,t); gatePath.QuadTo(cx+(r-cx)*.25f,t,r,cy);
-                gatePath.QuadTo(cx+(r-cx)*.25f,b,gx,b); gatePath.QuadTo(gx+2*lip,cy,gx,t);
-            }
-            else { gatePath.MoveTo(l,t); gatePath.LineTo(r,cy); gatePath.LineTo(l,b); }
-            gatePath.Close();
-            Fill(Device); c.DrawPath(gatePath,paint); Stroke(Ink,sw); c.DrawPath(gatePath,paint);
-            if (kind == "Xor")
-            {
-                gatePath.Reset(); gatePath.MoveTo(l,t);
-                gatePath.QuadTo(l+(r-l)*.32f,cy,l,b); c.DrawPath(gatePath,paint);
-            }
-            if (el.Inverted)
-            {
-                float radius = Math.Max(inset*.65f,sw*.8f);
-                Fill(Paper); c.DrawCircle(r,cy,radius,paint); Stroke(Ink,sw); c.DrawCircle(r,cy,radius,paint);
-            }
-            return;
-        }
-        if (kind == "Led")
-        {
-            float size = Math.Min(w,h)*.36f;
-            Fill(signal == "1" ? High : Device); c.DrawCircle(cx,cy,size,paint);
-            Stroke(signal == "1" ? High : Ink,sw); c.DrawCircle(cx,cy,size,paint);
-            return;
-        }
-        string shape = kind == "Subcircuit" ? el.Get("CircuitShape") : "";
-        if (shape is "Mux" or "Demux" or "Alu" or "FlipFlop")
-            DrawCircuitOutline(c,shape,w,h,sw);
-        else
-        {
-            float radiusBox = Math.Min(5*density,inset);
-            Fill(Device); c.DrawRoundRect(l,t,r,b,radiusBox,radiusBox,paint);
-            Stroke(kind == "Unknown" ? Accent : Ink,sw); c.DrawRoundRect(l,t,r,b,radiusBox,radiusBox,paint);
-        }
+        if (gate) { DrawDesktopGate(c,kind,w,h,sw); return; }
+        if (kind=="Led") { DrawDesktopLed(c,w,h,signal,sw); return; }
+        if (kind=="Splitter") { DrawDesktopSplitter(c,w,h); return; }
+        string shape=kind=="Subcircuit" ? el.Get("CircuitShape") : "";
+        if (shape is "Mux" or "Demux" or "Alu" or "FlipFlop") DrawCircuitOutline(c,shape,w,h,sw);
+        else DrawDeviceFrame(c,kind,w,h,sw,signal=="1");
+        if (kind=="Clock") { DrawDesktopClock(c,w,h); return; }
+        if (kind=="Sound") { DrawDesktopSpeaker(c,w,h,sw); return; }
         if (runtimeId.HasValue && portLabelIds.Contains(runtimeId.Value))
         {
-            // The adjoining caption carries the name and value. Keep a visible switch/probe face.
-            float radius=Math.Min(w,h)*.14f;
-            var color=signal.Length==0 ? Copper : SignalColor(signal);
-            Fill(color); c.DrawCircle(cx,cy,radius,paint);
+            string face=signal.Length>0 ? signal : el.Label;
+            if (!string.IsNullOrWhiteSpace(face))
+                Text(c,face,cx,cy+font*.33f,font,w-1.4f*inset,kind=="Probe" ? High : Ink);
             return;
         }
         if (kind == "SevenSegment")
@@ -261,8 +243,13 @@ public sealed partial class CircuitCanvas
             DrawSevenSegment(c,l,t,r,b,signal);
             return;
         }
-        if (kind == "GraphicsArray" && runtimeId.HasValue && DrawFrameBuffer(c,runtimeId.Value,l,t,r,b)) return;
-        if (kind == "LedMatrix" && runtimeId.HasValue && DrawMatrix(c,el,runtimeId.Value,l,t,r,b)) return;
+        if (kind=="GraphicsArray")
+        {
+            if (!runtimeId.HasValue || !DrawFrameBuffer(c,runtimeId.Value,l,t,r,b))
+            { Fill(Color.Black); c.DrawRect(l,t,r,b,paint); }
+            return;
+        }
+        if (kind=="LedMatrix") { DrawMatrix(c,el,runtimeId,l,t,r,b); return; }
 
         string label = el.Label;
         if (string.IsNullOrWhiteSpace(label) || label == kind)
@@ -309,16 +296,24 @@ public sealed partial class CircuitCanvas
 
     private void DrawSevenSegment(Canvas c, float l, float t, float r, float b, string value)
     {
-        float width = r-l, height = b-t;
-        float x1 = l + width*.22f, x2 = l + width*.74f, y1 = t + height*.14f, y3 = t + height*.86f, y2=(y1+y3)/2;
-        float sw = Math.Max(Math.Min(width,height)*.075f,1f);
-        void Segment(int i,float ax,float ay,float bx,float by)
+        c.Save(); c.Translate(l,t); c.Scale((r-l)/54,(b-t)/90);
+        c.Translate(8,1); c.Skew(-.14f,0);
+        void Segment(int i,float x,float y,float endX,float endY)
         {
-            Stroke(value.Length > i && value[i]=='1' ? High : Grid,sw); c.DrawLine(ax,ay,bx,by,paint);
+            bool lit=value.Length>i && value[i]=='1';
+            Fill(lit ? SegmentOn : value.Length>i && value[i]=='0' ? Color.Gray : SegmentOff);
+            bool horizontal=y==endY;
+            float dx=horizontal?2.5f:0,dy=horizontal?0:2.5f;
+            gatePath.Reset(); gatePath.MoveTo(x-dx,y-dy);
+            gatePath.LineTo(x+dy,y-dx); gatePath.LineTo(endX+dy,endY-dx);
+            gatePath.LineTo(endX+dx,endY+dy); gatePath.LineTo(endX-dy,endY+dx);
+            gatePath.LineTo(x-dy,y+dx); gatePath.Close();
+            c.DrawPath(gatePath,paint);
         }
-        Segment(0,x1,y1,x2,y1); Segment(1,x2,y1,x2,y2); Segment(2,x2,y2,x2,y3);
-        Segment(3,x1,y3,x2,y3); Segment(4,x1,y2,x1,y3); Segment(5,x1,y1,x1,y2); Segment(6,x1,y2,x2,y2);
-        Fill(value.Length > 7 && value[7]=='1' ? High : Grid); c.DrawCircle(r-width*.12f,y3,sw*.56f,paint);
+        Segment(0,12,9,39,9); Segment(1,42,12,42,41); Segment(2,42,47,42,76);
+        Segment(3,12,79,39,79); Segment(4,9,47,9,76); Segment(5,9,12,9,41); Segment(6,12,44,39,44);
+        Fill(value.Length>7 && value[7]=='1' ? SegmentOn : value.Length>7 && value[7]=='0' ? Color.Gray : SegmentOff);
+        c.DrawCircle(48,80,3,paint); c.Restore();
     }
 
     private bool DrawFrameBuffer(Canvas c, Guid runtimeId, float l, float t, float r, float b)
@@ -341,20 +336,27 @@ public sealed partial class CircuitCanvas
         return true;
     }
 
-    private bool DrawMatrix(Canvas c,CircuitElement el,Guid runtimeId,float l,float t,float r,float b)
+    private void DrawMatrix(Canvas c,CircuitElement el,Guid? runtimeId,float l,float t,float r,float b)
     {
-        var device=simulation?.GetDisplayMatrix(runtimeId);
-        if (device == null || device.Rows <= 0 || device.Columns <= 0) return false;
-        float cw = (r-l)/device.Columns, ch = (b-t)/device.Rows;
+        var device=runtimeId.HasValue?simulation?.GetDisplayMatrix(runtimeId.Value):null;
+        int Number(string key)=>int.TryParse(el.Get(key),out int n)?Math.Clamp(n,1,10):1;
+        int rows=device?.Rows ?? Number("Rows"), cols=device?.Columns ?? Number("Columns");
+        if (rows<=0 || cols<=0) return;
+        float cw=(r-l)/cols,ch=(b-t)/rows;
         bool square = el.Get("CellShape") == "Square";
-        for (int y=0; y<device.Rows; y++)
-        for (int x=0; x<device.Columns; x++)
+        for (int y=0; y<rows; y++)
+        for (int x=0; x<cols; x++)
         {
-            Fill(new Color(device.ColorArgb(y,x)));
+            Fill(device==null ? Color.Rgb(61,61,61):new Color(device.ColorArgb(y,x)));
             if (square) c.DrawRect(l+(x+.1f)*cw,t+(y+.1f)*ch,l+(x+.9f)*cw,t+(y+.9f)*ch,paint);
-            else c.DrawCircle(l+(x+.5f)*cw,t+(y+.5f)*ch,Math.Min(cw,ch)*.40f,paint);
+            else
+            {
+                float cx=l+(x+.5f)*cw, cy=t+(y+.5f)*ch, radius=Math.Min(cw,ch)*.43f;
+                c.DrawCircle(cx,cy,radius,paint);
+                Stroke(Ink,Math.Min(Math.Max(.65f*density,view.Scale/18),radius*.25f));
+                c.DrawCircle(cx,cy,radius,paint);
+            }
         }
-        return true;
     }
 
     private void ReleaseBitmaps()

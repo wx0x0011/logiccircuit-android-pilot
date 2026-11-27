@@ -12,7 +12,7 @@ namespace LogicCircuit.AndroidPilot;
 [Activity(Label = "LogicCircuit", MainLauncher = true, Exported = true,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout |
         ConfigChanges.KeyboardHidden,
-    Theme = "@android:style/Theme.Material.NoActionBar")]
+    Theme = "@style/LogicCircuitDesktopTheme")]
 public sealed partial class MainActivity : Activity
 {
     private CircuitDocument document = null!;
@@ -40,9 +40,9 @@ public sealed partial class MainActivity : Activity
         instruments = new EditorInstruments(this);
         devices = new DeviceInteractions(this);
         string? error = null;
-        try { if (!RestoreDraft()) document = HalfAdder(); }
+        try { if (!RestoreDraft()) document = CircuitDocument.New("Circuit Project"); }
         catch (Exception ex) { document = CircuitDocument.New("无标题"); error = ex.Message; }
-        BuildWorkbench();
+        BuildWorkbench(state);
         canvas.SelectionChanged += _ => RefreshControls();
         canvas.MoveRequested += (id,x,y) => Edit(() => Sheet.Move(id,new(x,y)));
         canvas.MoveSelectionRequested += (ids,dx,dy) => Edit(()=>Sheet.MoveSelection(ids,dx,dy));
@@ -84,6 +84,8 @@ public sealed partial class MainActivity : Activity
         state.PutString("after-save", pending);
         state.PutString("memory-file-target",memoryTarget.ToString());
         state.PutString("memory-file-sheet",memorySheet.ToString());
+        state.PutBoolean("project-pane-visible", projectPaneVisible);
+        state.PutFloat("project-pane-fraction", preferredProjectFraction);
     }
 
     protected override void OnDestroy()

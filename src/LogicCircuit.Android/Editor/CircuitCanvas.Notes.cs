@@ -160,18 +160,16 @@ public sealed partial class CircuitCanvas
             inherited.Underline || tag is "Underline" or "Hyperlink" || decoration?.Contains("Underline")==true,
             inherited.Strike || decoration?.Contains("Strikethrough")==true,
             size>0 ? Math.Clamp((int)Math.Round(size),1,512) : inherited.Size,
-            NoteColor((string?)e.Attribute("Foreground"),true) ?? inherited.Foreground,
-            NoteColor((string?)e.Attribute("Background"),false) ?? inherited.Background,family??inherited.Family);
+            NoteColor((string?)e.Attribute("Foreground")) ?? inherited.Foreground,
+            NoteColor((string?)e.Attribute("Background")) ?? inherited.Background,family??inherited.Family);
     }
 
-    private static Color? NoteColor(string? text,bool foreground)
+    private static Color? NoteColor(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
         try
         {
-            var color=Color.ParseColor(text);
-            if (foreground && color.R<24 && color.G<24 && color.B<24) return Ink;
-            return color;
+            return Color.ParseColor(text);
         }
         catch (Java.Lang.IllegalArgumentException) { return null; }
     }

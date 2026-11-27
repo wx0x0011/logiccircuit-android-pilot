@@ -7,7 +7,7 @@ namespace LogicCircuit.AndroidPilot;
 
 public sealed partial class CircuitCanvas
 {
-    private enum Gesture { None, Canvas, Symbol, Pin, Wire, WireEnd, Place, Pan, Scale, Input, Marquee, MoveGroup }
+    private enum Gesture { None, Canvas, Symbol, Pin, Wire, WireEnd, Place, Pan, Scale, Input, Marquee, MoveGroup, Scrollbar }
     private Gesture gesture;
     private int pointer, scalePointer;
     private float downX, downY, lastX, lastY, span;
@@ -127,6 +127,7 @@ public sealed partial class CircuitCanvas
         float x = downX = lastX = e.GetX(), y = downY = lastY = e.GetY();
         moved = false; deltaX = deltaY = 0;
         anchor = cursor = Snap(x, y);
+        if (BeginScroll(x,y)) return;
         if (tool == CanvasTool.Pan) { gesture = Gesture.Pan; return; }
         if (tool == CanvasTool.Place) { gesture = Gesture.Place; Invalidate(); return; }
         if (tool == CanvasTool.Marquee)
@@ -175,6 +176,7 @@ public sealed partial class CircuitCanvas
 
     private void UpdateTouch(float x, float y)
     {
+        if (gesture==Gesture.Scrollbar) { DragScroll(x,y); return; }
         if (!moved && CrossedSlop(x, y, downX, downY, touchSlop))
         {
             moved = true;

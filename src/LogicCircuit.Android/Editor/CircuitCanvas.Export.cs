@@ -12,7 +12,7 @@ public sealed partial class CircuitCanvas
         CircuitSimulation? sim, Stream output)
     {
         ArgumentNullException.ThrowIfNull(output);
-        using var renderer = new CircuitCanvas(context, 1);
+        using var renderer = new CircuitCanvas(context, 1) { hideScrollbars=true };
         renderer.SetScene(document, sheet, sim);
         var (left, top, right, bottom) = renderer.ContentBounds();
         var (width, height) = ExportDimensions(right - left, bottom - top);

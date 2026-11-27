@@ -56,6 +56,25 @@ public sealed partial class CircuitCanvas
             Require(Math.Abs(f.View.view.OffsetX-offset-11)<.1f,"抬起主指导致跳动");
             f.Single(MotionEventActions.Up,x+161,y+19,13);
             Require(f.Moves==0 && f.Connections==0,"双指产生了编辑提交");
+            int changes=0;
+            f.View.ZoomPercentChanged+=_=>changes++;
+            float cx=f.View.Width/2f,cy=f.View.Height/2f, anchorX=f.View.view.GridX(cx),anchorY=f.View.view.GridY(cy);
+            f.View.SetZoomPercent(900);
+            Require(Math.Abs(f.View.ZoomPercent-300)<.01f && changes==1 &&
+                Math.Abs(f.View.view.X(anchorX)-cx)<.1f && Math.Abs(f.View.view.Y(anchorY)-cy)<.1f,"桌面缩放上限或中心错误");
+            f.View.SetZoomPercent(100);
+            Require(Math.Abs(f.View.view.Scale-18*f.View.density)<.05f,"100% 比例未对齐桌面网格");
+            var bar=f.View.ScrollLayout(true);
+            float thumb=bar.ThumbStart+bar.ThumbSize/2, bottom=f.View.Height-4*f.View.density;
+            float before=f.View.view.OffsetX;
+            f.Single(MotionEventActions.Down,thumb,bottom);
+            f.Single(MotionEventActions.Move,thumb+40,bottom);
+            f.Single(MotionEventActions.Up,thumb+40,bottom);
+            Require(f.View.view.OffsetX<before && f.Moves==0,"拖动滚动条未正确平移");
+            var snapped=f.View.PaletteGridPoint(f.View.view.X(6.3f),f.View.view.Y(3.7f));
+            f.View.PreviewPaletteDrop(f.Source,f.View.view.X(6.3f),f.View.view.Y(3.7f));
+            Require(snapped==new GridPoint(6,4) && f.View.palettePoint==snapped && f.Sheet.Elements.Count==2,"拖放预览改变电路或网格位置");
+            f.View.PreviewPaletteDrop(null);
         });
         Check("系统取消手势保留原位", f =>
         {
@@ -149,6 +168,9 @@ public sealed partial class CircuitCanvas
             using var decoded=BitmapFactory.DecodeByteArray(bytes,0,bytes.Length);
             Require(decoded is { Width:>0, Height:>0 } && f.View.SelectedId==f.Source.Id &&
                 f.View.view.Scale==scale && f.View.view.OffsetX==x,"导出失败或变更了视区");
+            var bottomRow=new int[decoded!.Width];
+            decoded.GetPixels(bottomRow,0,decoded.Width,0,decoded.Height-2,decoded.Width,1);
+            Require(bottomRow.Count(pixel=>pixel==Paper.ToArgb())>bottomRow.Length/2,"导出底色错误或包含滚动条");
             var doc=CircuitDocument.New("Port labels");
             var sheet=doc.ActiveSheet;
             var a=sheet.Add("Button",new(1,3),"A");

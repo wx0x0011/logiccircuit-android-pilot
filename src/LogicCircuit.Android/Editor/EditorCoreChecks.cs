@@ -55,6 +55,18 @@ public sealed class CoreChecksActivity : Activity
         AddText(body, "和 S = A XOR B\n进位 C = A AND B\n数值 C S 表示 A + B。", 17);
         var run = new Button(this) { Text = "重新运行内核检查" };
         body.AddView(run, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Dp(56)));
+#if DEBUG
+        var desktop = new Button(this) { Text = "验证桌面工作台（独立窗口）" };
+        body.AddView(desktop);
+        var desktopResult = AddText(body, "", 14);
+        desktopResult.SetTextIsSelectable(true);
+        desktop.Click += async (_, _) =>
+        {
+            desktop.Enabled = false;
+            try { desktopResult.Text = await DesktopWorkspaceChecks.Start(this); }
+            finally { desktop.Enabled = true; }
+        };
+#endif
         checks = AddText(body, "检查尚未执行。", 14);
         checks.SetTextIsSelectable(true);
         run.Click += async (_, _) => await RunChecksAsync(run);
