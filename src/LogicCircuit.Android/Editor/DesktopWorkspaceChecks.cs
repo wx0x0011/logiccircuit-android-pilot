@@ -75,7 +75,7 @@ public sealed partial class MainActivity
         {
             try { await exercise(); report.Add("PASS  " + label); }
             catch (Exception ex) { report.Add("FAIL  " + label + " — " + ex.Message); }
-            finally { desktopPopup?.Dismiss(); }
+            finally { desktopPopup?.Dismiss(); selectionSettingsDialog?.Dismiss(); desktopOptionsDialog?.Dismiss(); }
         }
 
         try
@@ -88,6 +88,16 @@ public sealed partial class MainActivity
                 RequireDesktop(sheetCaption.Text == Sheet.Name && status.Text == "Ready." && !DesktopControl("Simulation power").Selected,
                     "活动图纸或状态栏错误");
                 return Task.CompletedTask;
+            });
+            await Check("顶部单行菜单与画布高度", async () =>
+            {
+                await WaitForRuntimeLayout(workspace);
+                CheckCompactWorkspaceGeometry();
+                var help=DesktopControl("Help");
+                RevealDesktopControl(help);
+                using var visible=new Rect();
+                RequireDesktop(help.GetGlobalVisibleRect(visible) && visible.Width()>=help.Width-1,"横向滚动不能完整显示 Help 菜单");
+                RevealDesktopControl(DesktopControl("File"));
             });
             await Check("五个菜单及可达命令", () =>
             {
@@ -108,10 +118,8 @@ public sealed partial class MainActivity
             await Check("元件目录预设", () => { VerifyPaletteDescriptors(); return Task.CompletedTask; });
             await Check("项目面板、元件分组及滚动", async () =>
             {
-                DesktopControl("Project").PerformClick();
-                RequireDesktop(projectPanel.Visibility == ViewStates.Gone, "未折叠项目面板");
-                DesktopControl("Project").PerformClick();
-                RequireDesktop(projectPanel.Visibility == ViewStates.Visible, "未展开项目面板");
+                await ToggleTestSidebar("Project",true);
+                await ToggleTestSidebar("Project",false);
                 var header = DesktopControl("Input - Output");
                 header.PerformClick();
                 RequireDesktop(!header.Selected, "分组仍然展开");
@@ -141,6 +149,7 @@ public sealed partial class MainActivity
                 var element = Sheet.Elements.Single();
                 RequireDesktop(element.Kind == "Button" && element.Position == target && bool.TryParse(element.Get("IsToggle"), out var toggle) && toggle,
                     "点击放置的按钮位置或自锁属性错误");
+                RequireDesktop(sheetCaption.Text==Sheet.Name+" *","图纸标题未显示未保存标记");
                 buttonId = element.Id;
             });
             await Check("原生拖放常量及菜单撤销", async () =>
@@ -178,6 +187,9 @@ public sealed partial class MainActivity
             {
                 CheckDesktopWidths(); return Task.CompletedTask;
             });
+            await Check("长按设置、混合选区删除与撤销", CheckSelectionActions);
+            await Check("从自由线端续接、保留分支与撤销", CheckWireContinuation);
+            await Check("运行中横竖屏、侧栏、实例导航与状态保留", CheckRunNavigation);
         }
         catch (Exception ex) { report.Add("FAIL  " + ex.Message); }
         finally
@@ -195,7 +207,9 @@ public sealed partial class MainActivity
         if (!ok) throw new InvalidOperationException(message);
     }
 
-    private View DesktopControl(string description)
+    private View DesktopControl(string description) => DesktopControl(Window!.DecorView,description);
+
+    private static View DesktopControl(View root,string description)
     {
         static IEnumerable<View> Walk(View child)
         {
@@ -204,7 +218,7 @@ public sealed partial class MainActivity
             for (int i=0; i<group.ChildCount; i++)
                 foreach (var item in Walk(group.GetChildAt(i)!)) yield return item;
         }
-        return Walk(Window!.DecorView).FirstOrDefault(v => v.IsShown && v.ContentDescription == description)
+        return Walk(root).FirstOrDefault(v => v.IsShown && v.ContentDescription == description)
             ?? throw new InvalidOperationException("控件不可用：" + description);
     }
 
@@ -266,6 +280,58 @@ public sealed partial class MainActivity
             throw;
         }
     });
+
+    private void CheckCompactWorkspaceGeometry()
+    {
+        var body=(ViewGroup)workspace.Parent!;
+        var menu=body.GetChildAt(0) as HorizontalScrollView;
+        RequireDesktop(menu?.Tag?.ToString()=="desktop-menu-bar","菜单不是工作台的第一行");
+        var headings=menu!.GetChildAt(0) as LinearLayout;
+        string[] expected={"File","Edit","Circuit","Tools","Help"};
+        RequireDesktop(headings?.Orientation==global::Android.Widget.Orientation.Horizontal && Enumerable.Range(0,headings.ChildCount)
+            .Select(i=>headings.GetChildAt(i)!.ContentDescription).SequenceEqual(expected),"顶行应只包含五个菜单");
+        var footer=(View)power.Parent!;
+        int usable=body.Height-body.PaddingTop-body.PaddingBottom;
+        int oldWorkspace=usable-Dp(48)-Dp(42)-footer.Height;
+        RequireDesktop(menu.Top==body.PaddingTop && menu.Height==Dp(42) && workspace.Top==menu.Bottom &&
+            workspace.Bottom==footer.Top && footer.Bottom==body.Height-body.PaddingBottom &&
+            workspace.Height-oldWorkspace==Dp(48),"菜单与工作区之间保留了空白，或未回收 48dp 标题高度");
+        using var visible=new Rect();
+        var panel=(FrameLayout)canvas.Parent!;
+        var drawing=(FrameLayout)panel.Parent!;
+        var frame=(FrameLayout.LayoutParams)panel.LayoutParameters!;
+        int drawingHeight=workspace.Height-workspace.PaddingTop-workspace.PaddingBottom;
+        int panelHeight=drawingHeight-drawing.PaddingTop-drawing.PaddingBottom-frame.TopMargin-frame.BottomMargin;
+        int canvasHeight=panelHeight-panel.PaddingTop-panel.PaddingBottom;
+        RequireDesktop(canvasHeight>0 && drawing.Height==drawingHeight && panel.Height==panelHeight &&
+            canvas.Height==canvasHeight && canvas.GetGlobalVisibleRect(visible) &&
+            visible.Height()>=canvas.Height-1,"画布未获得工作区可用的实际高度");
+    }
+
+    private async Task ToggleTestSidebar(string title,bool hide)
+    {
+        await WaitForRuntimeLayout(workspace);
+        var caption=(TextView)DesktopControl(title);
+        string expected=hide?title:title+" ›";
+        using var visible=new Rect();
+        using var sheetBounds=new Rect();
+        RequireDesktop(caption.Text==expected && caption.GetGlobalVisibleRect(visible) && !visible.IsEmpty &&
+            sheetCaption.GetGlobalVisibleRect(sheetBounds) && !sheetBounds.IsEmpty && !Rect.Intersects(visible,sheetBounds),
+            "侧栏标题或图纸标题被遮挡："+expected);
+        var labelLocation=new int[2]; var workspaceLocation=new int[2];
+        caption.GetLocationInWindow(labelLocation); workspace.GetLocationInWindow(workspaceLocation);
+        int width=canvas.Width, height=canvas.Height;
+        TapDesktopView(workspace,labelLocation[0]-workspaceLocation[0]+visible.Width()/2f,
+            labelLocation[1]-workspaceLocation[1]+visible.Height()/2f);
+        await WaitForRuntimeLayout(workspace);
+        RequireDesktop(projectPanel.Visibility==(hide?ViewStates.Gone:ViewStates.Visible) &&
+            (hide?canvas.Width>width:canvas.Width<width) && canvas.Height==height,
+            "点击侧栏标题后画布尺寸或侧栏状态错误");
+        var counterpart=(TextView)DesktopControl(title);
+        RequireDesktop(counterpart.Text==(hide?title+" ›":title),"切换后侧栏入口丢失");
+        CheckCompactWorkspaceGeometry();
+    }
+
 
     private void CheckDesktopWidths()
     {

@@ -4,6 +4,7 @@ using IronPython.Hosting;
 using LogicCircuit;
 using LogicCircuit.Editor;
 using Microsoft.Scripting.Hosting;
+using LogicCircuit.MobilePilot;
 
 if (args.Length != 1) {
     Console.Error.WriteLine("Usage: dotnet run --project tests/LogicCircuit.NibbleCpu.Checks -- <NibbleCPU directory>");
@@ -19,7 +20,30 @@ try {
     if ((string?)baseline["status"] != "PASS" || (int?)baseline["assertions"] is not > 0)
         throw new InvalidDataException("A passing desktop baseline is required.");
     using var circuit = File.OpenRead(Path.Combine(folder,"NibbleCPU.CircuitProject"));
-    var project = new ScriptProject(CircuitDocument.Load(circuit));
+    var document = CircuitDocument.Load(circuit);
+    var project = new ScriptProject(document);
+    var demo = new NibbleDemoChecks(document);
+    var runtime = new CircuitSimulation(document,demo.Sheet.Id);
+    try {
+        NibbleDemoChecks.Require(runtime.IsValid,runtime.Error ?? "Demo setup failed.");
+        NibbleDemoChecks.Pulse(runtime,demo.Reset);
+        NibbleDemoChecks.Require(demo.Read(runtime) == new NibbleDemoChecks.Values(0,0,0,0,1),"RESET did not clear PC/A/OUT.");
+        foreach (var row in baseline["trace"]!.AsArray()) {
+            NibbleDemoChecks.Pulse(runtime,demo.Step);
+            var expected = new NibbleDemoChecks.Values((int)row!["PC"]!, (int)row["A"]!, (int)row["OUT"]!,
+                (int)row["HALT"]!, (int)row["A"]! == 0 ? 1 : 0);
+            var actual = demo.Read(runtime);
+            NibbleDemoChecks.Require(actual == expected,$"STEP {row["cycle"]}: expected {expected}, got {actual}.");
+            if ((int)row["cycle"]! == 2) {
+                NibbleDemoChecks.CheckRunningInstances(runtime);
+                NibbleDemoChecks.Require(demo.Read(runtime) == expected,"Inspecting physical registers changed the CPU state.");
+            }
+        }
+        var halt = demo.Read(runtime);
+        NibbleDemoChecks.Pulse(runtime,demo.Step);
+        NibbleDemoChecks.Require(halt.Halt == 1 && demo.Read(runtime) == halt,"STEP changed a halted CPU.");
+        Console.WriteLine("PASS  NibbleCPU panel RESET, 13 STEP cycles, three live Register4 instances, HALT hold");
+    } finally { runtime.Stop(); }
 
     var engine = Python.CreateEngine(new Dictionary<string,object> { ["InterpretedMode"] = true });
     engine.Runtime.LoadAssembly(Assembly.Load("IronPython.Modules"));

@@ -45,10 +45,10 @@ public sealed partial class MainActivity {
             Item(menu,"Save",()=>Save(false));
             Item(menu,"Save As…",()=>Save(true));
             Item(menu,"Import…",PickSubcircuitProject,editing);
-            Item(menu,"Export Image",()=>instruments.DesktopExportImage(document,Sheet.Id,simulation));
+            Item(menu,"Export Image",()=>instruments.DesktopExportImage(document,VisibleSheet.Id,simulation));
             var hdl=Sub(menu,"Export HDL…");
-            Item(hdl,"Verilog",()=>instruments.DesktopExportHdl(document,Sheet.Id,true));
-            Item(hdl,"Nand2Tetris HDL",()=>instruments.DesktopExportHdl(document,Sheet.Id,false));
+            Item(hdl,"Verilog",()=>instruments.DesktopExportHdl(document,VisibleSheet.Id,true));
+            Item(hdl,"Nand2Tetris HDL",()=>instruments.DesktopExportHdl(document,VisibleSheet.Id,false));
             Item(menu,"Examples",ExamplesMenu);
             Item(menu,"Exit",()=>RequestReplace("exit"));
             break;
@@ -99,26 +99,26 @@ public sealed partial class MainActivity {
             Item(menu,"Delete Current Circuit",()=>ConfirmDeletion("删除「"+Sheet.Name+"」？",()=>Edit(()=>document.DeleteSheet(Sheet.Id))),
                 editing && document.Sheets.Count>1);
             Item(menu,"Used By…",ShowCircuitUsage,editing);
-            Item(menu,"Find",SearchDialog);
-            Item(menu,"Truth Table",()=>instruments.DesktopTruth(document,Sheet.Id));
+            Item(menu,"Find",SearchDialog,editing);
+            Item(menu,"Truth Table",()=>instruments.DesktopTruth(document,VisibleSheet.Id));
             Item(menu,"Switch Power",RunOrStop,true,!editing);
-            Item(menu,"Logical Circuits…",SheetMenu);
+            Item(menu,"Logical Circuits…",ShowActiveCircuitBrowser);
             Item(menu,"Clock Step",()=>{simulation?.Tick();SignalsChanged();},!editing);
             Item(menu,"Automatic Clock",ToggleClock,true,automaticClock);
             break;
         case "Tools":
             Item(menu,"Project Report",ShowDesktopReport);
-            Item(menu,"Oscilloscope",()=>instruments.DesktopScope(document,Sheet.Id,simulation));
+            Item(menu,"Oscilloscope",()=>instruments.DesktopScope(document,VisibleSheet.Id,simulation));
             Item(menu,"IronPython Console",()=>ScriptConsoleActivity.Open(this,document));
             Item(menu,"Options",DesktopOptions);
-            Item(menu,"Project Panel",ToggleProjectPane);
+            Item(menu,"Project Panel",ToggleProjectPane,true,projectPaneVisible);
             Item(menu,"Zoom to Fit",()=>canvas.FitToContent());
             Item(menu,"Zoom In",()=>canvas.ZoomBy(1.25f));
             Item(menu,"Zoom Out",()=>canvas.ZoomBy(.8f));
             break;
         case "Help":
             Item(menu,"View Help",()=>Message("LogicCircuit · 使用帮助",
-                "从 File 新建或打开工程。在元件库选择元件后点按网格放置，拖动已放置的元件可移动位置。\n\n使用 Edit → Wire Tool 从引脚开始绘线；点按网格放置拐点，再点目标引脚。空白处单指平移，双指缩放。\n\nCircuit → Switch Power 启停仿真。运行时可点按输入或操作面板按钮；Tools → Oscilloscope 可查看波形。"));
+                "从 File 新建或打开工程。在元件库选择元件后点按网格放置，拖动元件可移动位置。\n\n选择工具：在空白处轻点一次，紧接着在同一处按住并拖动，松手完成框选。长按已选元件或导线可打开设置或删除所选。Edit → Undo 可撤销。\n\n从引脚拖出导线后，按住末端空心圆继续拖动，即可添加下一段。用 Edit → Wire Tool 可依次点线端、拐点和目标引脚。\n\n单指拖动空白处平移，双指缩放。屏幕方向可在 Tools → Options 中更改。\n\nCircuit → Switch Power 启停仿真。运行时可点按输入或操作面板按钮，Tools → Oscilloscope 可查看波形。"));
             Item(menu,"Core Checks",()=>StartActivity(typeof(CoreChecksActivity)));
             Item(menu,"About",()=>Message("About LogicCircuit","LogicCircuit for Android "+
                 (PackageManager?.GetPackageInfo(PackageName!,global::Android.Content.PM.PackageManager.PackageInfoFlags.Of(0L))?.VersionName ?? "")+"\n\nDesktop LogicCircuit by LogicCircuit.org.\nApache License 2.0 · aec3418"));
@@ -281,7 +281,8 @@ public sealed partial class MainActivity {
             active.Remove(sheet.Id);counts.Add(sheet.Id,tally);
             return tally;
         }
-        var inventory=Tally(Sheet);
+        var root=simulation?.RootInstance.Sheet ?? Sheet;
+        var inventory=Tally(root);
         int categories=document.Sheets.Select(s=>s.GetProperty("Category")).Distinct().Count();
         long projectParts=document.Sheets.Sum(s=>(long)s.Elements.Count(e=>e.Kind!="TextNote"));
         long projectWires=document.Sheets.Sum(s=>(long)s.Wires.Count);
@@ -289,26 +290,36 @@ public sealed partial class MainActivity {
         string description=document.GetProperty("Note");
         if(!string.IsNullOrWhiteSpace(description))report.AppendLine(description);
         report.AppendLine($"工程共 {document.Sheets.Count} 张图、{categories} 个分类、{projectParts} 个元件、{projectWires} 段导线。")
-            .AppendLine().AppendLine(Sheet.Name)
-            .AppendLine($"当前图元件 {Sheet.Elements.Count(e=>e.Kind!="TextNote")}，导线 {Sheet.Wires.Count}")
+            .AppendLine().AppendLine(root.Name)
+            .AppendLine($"当前图元件 {root.Elements.Count(e=>e.Kind!="TextNote")}，导线 {root.Wires.Count}")
             .AppendLine($"逐层展开使用 {counts.Count} 张不同的图纸。").AppendLine();
         foreach(var pair in inventory.OrderBy(p=>p.Key,StringComparer.CurrentCulture))
             report.Append(pair.Key).Append("    ").AppendLine(pair.Value.ToString(CultureInfo.InvariantCulture));
         Message("Project Report",report.ToString().TrimEnd());
     }
     private void ToggleClock() {automaticClock=!automaticClock;ScheduleClock();}
+    private AlertDialog? desktopOptionsDialog;
     private void DesktopOptions() {
+        if(desktopOptionsDialog?.IsShowing==true)return;
         var box=Form();
+        var modes=Enum.GetValues<WorkbenchOrientation>();
+        box.AddView(Label("屏幕方向",13,Muted));
+        var orientation=SettingsSpinner(box,"Screen orientation",modes.Select(OrientationTitle).ToArray());
+        orientation.SetSelection(Array.IndexOf(modes,workbenchOrientation));
         var clock=new CheckBox(this){Text="运行时自动推进时钟",Checked=automaticClock};
         box.AddView(clock);
-        var frequency=Input(box,"项目时钟频率（Hz）",document.GetProperty("Frequency","2"));
+        var frequency=Input(box,"项目时钟频率（Hz）",ClockFrequency.ToString(CultureInfo.InvariantCulture));
         frequency.Enabled=simulation==null;
-        FormDialog("Options",box,()=>{
+        var dialog=FormDialog("Options",box,()=>{
             if(!int.TryParse(frequency.Text,out int hz)||hz is <1 or >50)throw new ArgumentException("频率须为 1–50 Hz。");
-            if(simulation==null && hz.ToString(CultureInfo.InvariantCulture)!=document.GetProperty("Frequency","2"))
+            if(simulation==null && hz!=ClockFrequency)
                 Edit(()=>document.SetProjectProperty("Frequency",hz.ToString(CultureInfo.InvariantCulture)));
-            automaticClock=clock.Checked; ScheduleClock();
+            if(automaticClock!=clock.Checked) {automaticClock=clock.Checked; ScheduleClock();}
+            var mode=modes[orientation.SelectedItemPosition];
+            if(mode!=workbenchOrientation) SetWorkbenchOrientation(mode);
         });
+        desktopOptionsDialog=dialog;
+        dialog.DismissEvent+=(_,_)=>{if(ReferenceEquals(desktopOptionsDialog,dialog))desktopOptionsDialog=null;};
     }
 }
 

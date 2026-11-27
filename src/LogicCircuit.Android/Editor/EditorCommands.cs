@@ -58,7 +58,7 @@ public sealed partial class MainActivity
         var box=Form();
         var name=Input(box,"项目名称",document.Name);
         var note=Input(box,"说明",document.GetProperty("Note"),true);
-        var frequency=Input(box,"时钟频率（Hz）",document.GetProperty("Frequency","2"));
+        var frequency=Input(box,"时钟频率（Hz）",ClockFrequency.ToString(System.Globalization.CultureInfo.InvariantCulture));
         var sheets=document.Sheets.ToArray();
         box.AddView(Label("启动电路图",13,Muted));
         var selector=new Spinner(this);

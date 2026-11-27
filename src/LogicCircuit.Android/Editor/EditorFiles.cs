@@ -26,7 +26,7 @@ public sealed partial class MainActivity
                     writer.Write("LogicCircuit Android draft 1");
                     writer.Write(sourceUri??"");
                     writer.Write(changed);
-                    writer.Write(Sheet.Id.ToString());
+                    writer.Write(document.ActiveSheet.Id.ToString());
                     writer.Write(document.ToXml());
                 }
                 file.Flush(true);

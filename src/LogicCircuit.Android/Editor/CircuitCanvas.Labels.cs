@@ -38,6 +38,8 @@ public sealed partial class CircuitCanvas
     private void PlacePortLabels()
     {
         portLabels.Clear(); portLabelIds.Clear(); labelObstacles.Clear(); visiblePorts.Clear();
+        // Powered desktop diagrams show the electrical readings on the device faces.
+        if (simulation!=null) return;
         foreach (var s in symbols)
         {
             var b=s.Bounds;

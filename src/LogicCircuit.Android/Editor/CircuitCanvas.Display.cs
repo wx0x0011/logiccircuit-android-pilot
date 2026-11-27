@@ -28,7 +28,8 @@ public sealed partial class CircuitCanvas
     }
 
     private void DrawOrientedBody(Canvas c, CircuitElement element, float left, float top,
-        float width, float height, Guid? runtimeId, DisplayNode[] children)
+        float width, float height, Guid? runtimeId, DisplayNode[] children,IReadOnlyList<CircuitTerminal>? pins=null,
+        CircuitBounds? sourceBounds=null)
     {
         c.Save();
         c.Translate(left + width/2, top + height/2);
@@ -36,7 +37,11 @@ public sealed partial class CircuitCanvas
         float w = (element.Rotation & 1) == 0 ? width : height;
         float h = (element.Rotation & 1) == 0 ? height : width;
         c.Translate(-w/2,-h/2);
-        if (children.Length == 0) DrawBody(c,element,w,h,runtimeId);
+        if (children.Length == 0)
+        {
+            DrawBody(c,element,w,h,runtimeId);
+            if (element.Kind=="Subcircuit") DrawSubcircuitNotation(c,element,w,h,pins,sourceBounds);
+        }
         else
         {
             DrawDeviceFrame(c,"Display",w,h,Math.Max(.8f*density,view.Scale/18),false);

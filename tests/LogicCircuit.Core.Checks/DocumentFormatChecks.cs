@@ -6,6 +6,7 @@ internal static class DocumentFormatChecks {
         if (!ok) throw new InvalidOperationException(message);
     }
     public static void Run() {
+        CheckWireEndpoints();
         var document = CircuitDocument.New("中文电路");
         var main = document.ActiveSheet;
         var scope = main.Add("Probe", new(12,1),"Q");
@@ -73,5 +74,27 @@ internal static class DocumentFormatChecks {
         Check(decoded.Text=="说明\n示例" && decoded.Markup!.Contains("Bold") && decoded.Images.Single().SequenceEqual(png),"Rich text, line break or embedded PNG lost.");
         clipping.SetProperty(note.Id,"Width","5");
         Check(note.Get("Note")==pack,"Changing note geometry replaced the original rich text package.");
+    }
+    private static void CheckWireEndpoints() {
+        var doc=CircuitDocument.New("Wire geometry");
+        var sheet=doc.ActiveSheet;
+        var wire=sheet.AddWire(new(-2,0),new(2,0));
+        sheet.SetWireEndpoints(wire.Id,wire.B,wire.A);
+        Check(sheet.Wires.Count==1 && sheet.Wires[0].Id==wire.Id && wire.A==new GridPoint(2,0) && wire.B==new GridPoint(-2,0),
+            "Exchanging both endpoints removed or replaced the wire.");
+        string before=doc.ToXml();
+        bool refused=false;
+        try { sheet.SetWireEndpoints(wire.Id,new(5,2),new(5,2)); } catch(ArgumentException) { refused=true; }
+        Check(refused && doc.ToXml()==before,"A zero-length settings edit changed the drawing.");
+
+        var farSide=sheet.AddWire(new(0,4),new(5,4));
+        sheet.AddWire(new(-2,3),new(-4,3));
+        sheet.SetWireEndpoints(wire.Id,new(-2,0),new(-2,5));
+        Check(sheet.Wires.Count==4 && wire.B==new GridPoint(-2,3) && farSide.B==new GridPoint(5,4),
+            "Editing both endpoints failed to split at a real branch.");
+        var extension=sheet.Wires.Single(w=>w.A==new GridPoint(-2,3) && w.B==new GridPoint(-2,5));
+        sheet.SetWireEndpoints(extension.Id,extension.A,new(2,4));
+        Check(sheet.Wires.Count==5 && farSide.B==new GridPoint(2,4),
+            "Landing on the interior of another wire did not create a junction.");
     }
 }

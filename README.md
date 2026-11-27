@@ -6,11 +6,13 @@ A touch editor and simulator for LogicCircuit `.CircuitProject` files. Open a de
 
 ## Start on the touch canvas
 
-On first launch, **Circuit Project** opens to an empty sheet named **Main**. Later launches restore your local draft. The **Project** panel starts open in portrait and landscape. Drag its right divider to resize it. Tap **Project** to collapse the panel and **Project ›** above the canvas to reopen it.
+On first launch, **Circuit Project** opens to an empty sheet named **Main**. Later launches restore your local draft. The menu row sits directly above the workspace. On narrow screens, swipe along the menu to reach the remaining commands. Tap **Project** to hide the sidebar, then tap **Project ›** beside the sheet name to bring it back. During simulation the same control reads **Running Circuit**. Drag the divider to resize the sidebar. In **Tools → Options**, choose **Landscape**, **Portrait**, or **Follow system**. These settings persist across launches.
 
-1. To draw on the blank sheet, long-press a component in the panel, drag it onto the grid, and release. You can also tap the component, then tap its destination. Drag the middle of a placed component to move it with its connected wire ends. Use **Edit → Wire Tool** to connect pins. Tap empty grid points along the route to add bends.
+1. To draw on the blank sheet, long-press a component in the panel, drag it onto the grid, and release. Drag from a pin to start a wire. Drag again from the hollow circle at the open end to add another segment and keep the bend. With **Edit → Wire Tool** you can also tap the open end, any bends, then the target pin. Tap the last bend again to finish in empty space. To reposition an existing open end, select its wire, long-press the end and choose **Move endpoint…**.
 2. To try a working circuit, choose **File → Examples → 半加器** (half adder). Tap the power button at the bottom right, then tap **A** and **B** on the canvas. With just one input on, **S = 1, C = 0**. With both on, **S = 0, C = 1**. Tap the power button again to edit.
 3. Drag empty space with the selection tool to pan. Pinch or drag the bottom-right **Zoom** slider to change scale. Tap the percentage to return to 100%, or use **Tools → Zoom to Fit** to show the whole circuit. Use **File → Save As…** to pick a destination, and **File → Open** to reopen the saved project.
+
+To select several objects, tap empty space once, then press again at the same spot and drag. Lift to select the components touching the rectangle and the wire segments with both endpoints inside it. Long-press any selected component or wire and choose **Settings…** or **Delete**. Use **Edit → Undo** to restore a deleted group and its selection.
 
 ## Build and install
 
@@ -26,6 +28,8 @@ adb -d install -r .\artifacts\logiccircuit-android-debug.apk
 The phone must have USB debugging enabled and authorize the computer for ADB installation. The APK also supports installation from a file directly on the phone.
 
 ## Editor and simulation
+
+Power on to open the **Running Circuit** tree. Expand a node and tap an instance to inspect its live wiring. Coordinates identify each copy on the parent sheet. The controls below the tree set the target clock frequency and show the measured frequency. In the NibbleCPU project, tap `RESET` and release `STEP` once per instruction on **00 CPU Demo**. The output reaches 3, 2, 1, and 0 on steps 2, 4, 8, and 12. Step 13 asserts HALT.
 
 | Area | Features |
 | --- | --- |

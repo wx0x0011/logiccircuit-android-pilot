@@ -61,7 +61,7 @@ public sealed partial class CircuitCanvas
         {
             float x = view.X(p.X), y = view.Y(p.Y);
             if (x < 0 || y < 0 || x > Width || y > Height) continue;
-            if (simulation != null) Fill(SignalColor(simulation.ReadAt(p)));
+            if (simulation != null) Fill(WireColor(simulation.ReadAt(p)));
             c.DrawCircle(x,y,Math.Clamp(view.Scale * .10f, 1.8f * density, 4 * density),paint);
         }
         PlacePortLabels();
@@ -107,14 +107,15 @@ public sealed partial class CircuitCanvas
 
     private void DrawWire(Canvas c, CircuitWire wire)
     {
-        var a = MovedPin(wire.A); var b = MovedPin(wire.B);
+        var originalA=wire.A; var originalB=wire.B;
+        var a=MovedPin(originalA); var b=MovedPin(originalB);
         bool active = selection.Contains(wire.Id);
         if (active && gesture == Gesture.MoveGroup && moved)
         {
             a = new GridPoint(wire.A.X+deltaX,wire.A.Y+deltaY);
             b = new GridPoint(wire.B.X+deltaX,wire.B.Y+deltaY);
         }
-        if (gesture == Gesture.WireEnd && moved && wire == grabbedWire)
+        if ((gesture==Gesture.Reconnect || gesture==Gesture.WireEnd && moved) && wire==grabbedWire)
         {
             if (firstEnd) a = cursor; else b = cursor;
         }
@@ -122,17 +123,27 @@ public sealed partial class CircuitCanvas
         if (Math.Max(ax,bx) < -8 || Math.Max(ay,by) < -8 ||
             Math.Min(ax,bx) > Width + 8 || Math.Min(ay,by) > Height + 8) return;
         labelWires.Add((ax,ay,bx,by));
-        var color = active ? Accent : SignalColor(simulation?.ReadWire(wire.Id));
-        float stroke=Math.Clamp(view.Scale/18,.85f*density,2.4f*density);
+        var color = active ? Accent : WireColor(simulation?.ReadWire(wire.Id));
+        float stroke=Math.Clamp(view.Scale/18,.7f,2.4f*density);
         Stroke(color,active ? stroke+1.1f*density : stroke);
         c.DrawLine(ax,ay,bx,by,paint);
-        if (active && selection.Count == 1)
+        if (simulation!=null || hideScrollbars) return;
+        bool single=active && selection.Count==1;
+        Handle(originalA,ax,ay,true); Handle(originalB,bx,by,false);
+
+        void Handle(GridPoint original,float x,float y,bool first)
         {
-            foreach (var p in new[]{a,b})
-            {
-                Fill(Paper); c.DrawCircle(view.X(p.X),view.Y(p.Y),5 * density,paint);
-                Stroke(Accent,1.8f * density); c.DrawCircle(view.X(p.X),view.Y(p.Y),5 * density,paint);
-            }
+            bool free=freeWireEnds.ContainsKey(original);
+            if (!free && !single) return;
+            float radius=single?5*density:Math.Clamp(view.Scale*.16f,1.35f*density,3.6f*density);
+            Fill(Paper);
+            if (free) c.DrawCircle(x,y,radius,paint);
+            else c.DrawRect(x-radius,y-radius,x+radius,y+radius,paint);
+            Stroke(active?Accent:Dim,(single?1.6f:1)*density);
+            if (free) c.DrawCircle(x,y,radius,paint);
+            else c.DrawRect(x-radius,y-radius,x+radius,y+radius,paint);
+            if (pendingReconnect is {} request && request.Wire==wire.Id && request.First==first)
+                c.DrawCircle(x,y,radius+3*density,paint);
         }
     }
 
@@ -144,10 +155,10 @@ public sealed partial class CircuitCanvas
             Fill(Color.Argb(38,204,26,186)); c.DrawRect(l,t,r,b,paint);
             Stroke(Accent,density); c.DrawRect(l,t,r,b,paint);
         }
-        if (route.Count>0 || gesture == Gesture.Wire && grabbedWire == null || gesture == Gesture.Pin && moved)
+        if (route.Count>0 || gesture==Gesture.Wire && grabbedWire==null || (gesture is Gesture.Pin or Gesture.ExtendWire) && moved)
         {
             var a = route.Count>0 ? route[^1] : anchor;
-            var b = gesture is Gesture.Wire or Gesture.Pin ? cursor : a;
+            var b = gesture is Gesture.Wire or Gesture.Pin or Gesture.ExtendWire ? cursor : a;
             Stroke(Accent,2 * density);
             for (int i=1; i<route.Count; i++)
                 c.DrawLine(view.X(route[i-1].X),view.Y(route[i-1].Y),view.X(route[i].X),view.Y(route[i].Y),paint);
@@ -188,7 +199,7 @@ public sealed partial class CircuitCanvas
             if (verticalEdge <= horizontalEdge) c.DrawLine(px,py,left+w/2,py,paint);
             else c.DrawLine(px,py,px,top+h/2,paint);
         }
-        DrawOrientedBody(c,s.Element,left,top,w,h,s.Element.Id,s.Children);
+        DrawOrientedBody(c,s.Element,left,top,w,h,s.Element.Id,s.Children,s.Pins,s.Bounds);
         if (s.Element.Kind == "TextNote") return;
 
         foreach (var pin in s.Pins)
@@ -196,15 +207,9 @@ public sealed partial class CircuitCanvas
             float x = view.X((float)pin.Point.X + dx), y = view.Y((float)pin.Point.Y + dy);
             float radius = Math.Clamp(view.Scale/6, .85f*density, 8*density);
             bool inverted=pin.IsOutput && s.Element.Inverted && s.Element.Kind is "And" or "Or" or "Xor" or "Not";
-            var pinColor=simulation==null ? Copper : SignalColor(simulation.ReadAt(pin.Point));
+            var pinColor=WireColor(simulation?.ReadAt(pin.Point));
             Fill(inverted ? Device : pinColor); c.DrawCircle(x,y,radius,paint);
             if (inverted) { Stroke(pinColor,Math.Max(.8f*density,view.Scale/18)); c.DrawCircle(x,y,radius,paint); }
-            if (s.Element.Kind == "Subcircuit" && view.Scale >= 10 * density && !string.IsNullOrWhiteSpace(pin.Name))
-            {
-                float pad = radius + 2*density, font = Math.Min(view.Scale * .45f, 10*density);
-                if (Math.Abs(x-left) <= 1) Text(c,pin.Name,x+pad,y+font*.33f,font,w*.32f,Dim,Paint.Align.Left);
-                else if (Math.Abs(x-left-w) <= 1) Text(c,pin.Name,x-pad,y+font*.33f,font,w*.32f,Dim,Paint.Align.Right);
-            }
         }
     }
 
@@ -228,7 +233,13 @@ public sealed partial class CircuitCanvas
         if (kind=="Splitter") { DrawDesktopSplitter(c,w,h); return; }
         string shape=kind=="Subcircuit" ? el.Get("CircuitShape") : "";
         if (shape is "Mux" or "Demux" or "Alu" or "FlipFlop") DrawCircuitOutline(c,shape,w,h,sw);
-        else DrawDeviceFrame(c,kind,w,h,sw,signal=="1");
+        else DrawDeviceFrame(c,kind,w,h,sw,kind=="Button" && (signal is "0" or "1") && ((signal=="1")^el.Inverted));
+        if (kind=="Subcircuit") return;
+        if (kind=="Button" || kind=="Probe")
+        {
+            DrawControlFace(c,el,w,h,signal);
+            return;
+        }
         if (kind=="Clock") { DrawDesktopClock(c,w,h); return; }
         if (kind=="Sound") { DrawDesktopSpeaker(c,w,h,sw); return; }
         if (runtimeId.HasValue && portLabelIds.Contains(runtimeId.Value))

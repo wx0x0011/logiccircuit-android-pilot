@@ -16,7 +16,7 @@ public sealed partial class MainActivity
     private LinearLayout workspace = null!;
     private FrameLayout projectPanel = null!;
     private View divider = null!, progress = null!;
-    private TextView status = null!, sheetCaption = null!, zoomValue = null!, projectTab = null!, windowTitle = null!;
+    private TextView status = null!, sheetCaption = null!, zoomValue = null!, projectTab = null!;
     private ImageButton power = null!;
     private SeekBar zoom = null!;
     private bool projectPaneVisible = true;
@@ -24,46 +24,32 @@ public sealed partial class MainActivity
 
     private void BuildWorkbench(Bundle? state)
     {
-        projectPaneVisible = state?.GetBoolean("project-pane-visible", true) ?? true;
-        preferredProjectFraction = state?.GetFloat("project-pane-fraction", 0) ?? 0;
+        RestoreDisplaySettings(state);
         var frame = new FrameLayout(this);
         var body = new LinearLayout(this) { Orientation = Orientation.Vertical };
         body.SetBackgroundColor(Color.White);
         body.SetOnApplyWindowInsetsListener(new InsetsPadding());
         frame.AddView(body, new FrameLayout.LayoutParams(-1, -1));
 
-        var titleBar = new LinearLayout(this) { Orientation = Orientation.Horizontal };
-        titleBar.SetGravity(GravityFlags.CenterVertical);
-        titleBar.SetPadding(Dp(6), 0, Dp(6), 0);
-        titleBar.Background = new GradientDrawable(GradientDrawable.Orientation.LeftRight,
-            new[] { Color.Rgb(230,246,246).ToArgb(), Color.Rgb(248,240,240).ToArgb() });
-        var icon = new ImageView(this);
-        icon.SetImageResource(DesktopResources.Drawable.logiccircuit_icon);
-        titleBar.AddView(icon, new LinearLayout.LayoutParams(Dp(18), Dp(18)));
-        windowTitle = Label("Logical Circuit", 14, Ink);
-        windowTitle.SetPadding(Dp(5), 0, 0, 0);
-        windowTitle.SetSingleLine(true);
-        windowTitle.Ellipsize = global::Android.Text.TextUtils.TruncateAt.End;
-        titleBar.AddView(windowTitle, new LinearLayout.LayoutParams(-1, -1));
-        body.AddView(titleBar, new LinearLayout.LayoutParams(-1, Dp(28)));
-
-        var menuBar = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        var menuBar = new HorizontalScrollView(this) { FillViewport = true, Tag = "desktop-menu-bar" };
         menuBar.SetPadding(Dp(2), 0, 0, 0);
+        var menuItems = new LinearLayout(this) { Orientation = Orientation.Horizontal };
         foreach (var heading in new[] { "File", "Edit", "Circuit", "Tools", "Help" })
         {
             var item = ChromeLabel(heading, heading);
+            item.SetMinWidth(Dp(48));
             item.Click += (_, _) => { if (!busy) ShowDesktopMenu(item, heading); };
-            menuBar.AddView(item, new LinearLayout.LayoutParams(-2, -1));
+            menuItems.AddView(item, new LinearLayout.LayoutParams(-2, -1));
         }
+        menuBar.AddView(menuItems, new FrameLayout.LayoutParams(-2, -1));
         body.AddView(menuBar, new LinearLayout.LayoutParams(-1, Dp(42)));
 
         canvas = new CircuitCanvas(this);
         workspace = new LinearLayout(this) { Orientation = Orientation.Horizontal, Tag = "desktop-workspace" };
         workspace.SetPadding(Dp(3), 0, Dp(3), Dp(2));
-        var projectCaption = ChromeLabel("Project", "Project");
-        projectCaption.TooltipText = "Collapse Project";
-        projectCaption.Click += (_, _) => ToggleProjectPane();
-        projectPanel = GroupBox(projectCaption, BuildDesktopPalette());
+        sidebarCaption = ChromeLabel("Project", "Project");
+        sidebarCaption.Click += (_, _) => ToggleProjectPane();
+        projectPanel = GroupBox(sidebarCaption, BuildRunAndEditSidebar());
         projectPanel.Tag = "desktop-project-panel";
         workspace.AddView(projectPanel, new LinearLayout.LayoutParams(InitialProjectWidth(), -1));
         divider = new View(this) { ContentDescription = "Resize Project panel", Focusable = true };
@@ -77,9 +63,15 @@ public sealed partial class MainActivity
         sheetCaption = ChromeLabel("", "Current circuit");
         sheetCaption.SetMaxEms(24);
         sheetCaption.TooltipText = "Switch circuit";
-        sheetCaption.Click += (_, _) => { if (!busy) SheetMenu(); };
+        sheetCaption.Click += (_, _) => { if (!busy) ShowActiveCircuitBrowser(); };
         canvasHeader.AddView(sheetCaption, new LinearLayout.LayoutParams(-2, -1));
         var drawing = GroupBox(canvasHeader, canvas);
+        drawing.LayoutChange += (_, e) =>
+        {
+            int width = e.Right - e.Left;
+            if (width > 0 && width != e.OldRight - e.OldLeft)
+                projectTab.SetMaxWidth(Math.Max(1, (width - Dp(2)) / 2));
+        };
         workspace.AddView(drawing, new LinearLayout.LayoutParams(0, -1, 1));
         body.AddView(workspace, new LinearLayout.LayoutParams(-1, 0, 1));
         BindPaletteDrop(canvas);
@@ -121,11 +113,30 @@ public sealed partial class MainActivity
     {
         var group = new FrameLayout(this);
         var panel = new FrameLayout(this) { Background = Rectangle(Color.White, Outline, 2) };
-        panel.SetPadding(Dp(3), Dp(13), Dp(3), Dp(3));
+        int normalHeight = Dp(28);
+        caption.SetMinimumHeight(normalHeight);
+        caption.Measure(0, 0); // UNSPECIFIED measures the natural single-line font height, including font padding.
+        int captionHeight = caption.MeasuredHeight;
+        var panelSize = new FrameLayout.LayoutParams(-1, -1);
+        void FitPanel(int height)
+        {
+            bool normal = height == normalHeight;
+            panelSize.TopMargin = normal ? Dp(14) : height / 2;
+            panel.SetPadding(Dp(3), normal ? Dp(13) : height - panelSize.TopMargin, Dp(3), Dp(3));
+        }
+        FitPanel(captionHeight);
         panel.AddView(content, new FrameLayout.LayoutParams(-1, -1));
-        group.AddView(panel, new FrameLayout.LayoutParams(-1, -1) { TopMargin = Dp(14) });
-        group.AddView(caption, new FrameLayout.LayoutParams(-2, Dp(28), GravityFlags.Top | GravityFlags.Left)
+        group.AddView(panel, panelSize);
+        group.AddView(caption, new FrameLayout.LayoutParams(-2, -2, GravityFlags.Top | GravityFlags.Left)
             { LeftMargin = Dp(2) });
+        caption.LayoutChange += (_, e) =>
+        {
+            int height = e.Bottom - e.Top;
+            if (height <= 0 || height == captionHeight) return;
+            captionHeight = height;
+            FitPanel(height);
+            panel.LayoutParameters = panelSize;
+        };
         return group;
     }
 
@@ -156,6 +167,7 @@ public sealed partial class MainActivity
     private void ToggleProjectPane()
     {
         projectPaneVisible = !projectPaneVisible;
+        displayPreferences.Edit()!.PutBoolean("sidebar-visible",projectPaneVisible)!.Apply();
         ApplyProjectVisibility();
     }
 
@@ -192,8 +204,12 @@ public sealed partial class MainActivity
                 case MotionEventActions.Cancel:
                     owner.preferredProjectFraction = initialFraction;
                     owner.ApplyProjectWidth();
-                    goto case MotionEventActions.Up;
+                    handle.SetBackgroundColor(Color.Transparent);
+                    handle.Parent?.RequestDisallowInterceptTouchEvent(false);
+                    return true;
                 case MotionEventActions.Up:
+                    if (owner.preferredProjectFraction != initialFraction)
+                        owner.displayPreferences.Edit()!.PutFloat("sidebar-fraction",owner.preferredProjectFraction)!.Apply();
                     handle.SetBackgroundColor(Color.Transparent);
                     handle.Parent?.RequestDisallowInterceptTouchEvent(false);
                     return true;
@@ -244,16 +260,18 @@ public sealed partial class MainActivity
     {
         if (power == null || canvas == null || document == null) return;
         bool running = simulation != null;
-        windowTitle.Text = (changed ? "* " : "") + "Logical Circuit" +
-            (document.Name == "Circuit Project" ? "" : " — " + document.Name);
-        sheetCaption.Text = Sheet.Name;
+        string sheetName = VisibleSheet.Name;
+        sheetCaption.Text = changed ? sheetName + " *" : sheetName;
+        sheetCaption.Ellipsize = changed ? global::Android.Text.TextUtils.TruncateAt.Middle : global::Android.Text.TextUtils.TruncateAt.End;
+        sheetCaption.StateDescription = document.Name + " · " + sheetName + (changed ? " · Unsaved changes" : "");
+        sheetCaption.TooltipText = document.Name + " · " + (running ? "Show running circuit" : "Switch circuit");
         power.Selected = running;
         power.StateDescription = running ? "On" : "Off";
         power.TooltipText = running ? "Power off" : "Power on";
-        power.ImageTintList = ColorStateList.ValueOf(running ? Color.Rgb(30,110,59) : Color.Rgb(75,89,100));
-        power.Background = Rectangle(running ? Color.Rgb(218,240,222) : Color.Rgb(231,238,241),
-            running ? Color.Rgb(78,140,90) : Color.Rgb(147,179,196), 3);
-        status.Text = running ? "Running." : tool switch
+        power.ImageTintList = ColorStateList.ValueOf(running ? Color.Rgb(215,18,24) : Color.Rgb(85,85,85));
+        power.Background = Rectangle(running ? Color.Rgb(252,238,238) : Color.Rgb(238,238,238),
+            running ? Color.Rgb(211,118,118) : Color.Rgb(160,160,160), 3);
+        status.Text = running ? "Power On" : tool switch
         {
             CanvasTool.Wire => "Wire · tap a pin or bend",
             CanvasTool.Marquee => "Select area",
@@ -262,7 +280,8 @@ public sealed partial class MainActivity
             _ when canvas.SelectedIds.Count > 0 => $"{canvas.SelectedIds.Count} selected",
             _ => "Ready."
         };
-        RefreshDesktopPalette();
+        RefreshRunSidebar();
+        if(!running)RefreshDesktopPalette();
         SyncZoom(canvas.ZoomPercent);
     }
 

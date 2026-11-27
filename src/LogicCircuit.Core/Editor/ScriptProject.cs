@@ -71,7 +71,7 @@ public sealed class CircuitTester {
 
 public sealed partial class CircuitSimulation {
     internal (long Packed, int Width) PackedOutput(Guid id) {
-        if (!IsValid || state == null || !visible.TryGetValue(id,out var part) || part.Ports.Length == 0)
+        if (!IsValid || state == null || FindPart(id) is not {} part || part.Ports.Length == 0)
             throw new InvalidOperationException(Error ?? "找不到可读取的输出。");
         var bits = part.Ports[0].Bus.Bits;
         long packed = 0;

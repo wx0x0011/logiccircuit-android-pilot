@@ -31,6 +31,7 @@ public sealed partial class CircuitSimulation {
     // Screen positions and native endpoint connectivity are identical for every instance of a sheet.
     internal sealed class SheetPlan {
         public readonly List<ElementPlan> Elements = new();
+        public readonly Dictionary<Guid,int> Symbols = new();
         public readonly Dictionary<GridPoint,int> Points = new();
         public readonly Dictionary<Guid,int> Wires = new();
         public readonly Dictionary<int,int> Widths = new();
@@ -70,6 +71,7 @@ public sealed partial class CircuitSimulation {
                     Widths[bus] = Math.Max(width,pin.BitWidth);
                     pins.Add(new PinPlan(pin,bus));
                 }
+                Symbols.Add(element.Id,Elements.Count);
                 Elements.Add(new ElementPlan(element,pins.ToArray()));
             }
         }
@@ -89,7 +91,10 @@ public sealed partial class CircuitSimulation {
         }
 
         public void Build(Guid id) {
-            Expand(id, true, null);
+            var sheet=document.FindSheet(id) ?? throw new InvalidDataException($"找不到电路 {id}。");
+            simulation.RootInstance=new Instance(sheet,null,null);
+            Expand(simulation.RootInstance);
+            simulation.SelectInstance(simulation.RootInstance);
             var indices = new Dictionary<int,int>();
             foreach (Bus bus in buses) {
                 for (int i = 0; i < bus.Bits.Length; i++) {
@@ -130,12 +135,13 @@ public sealed partial class CircuitSimulation {
             state.EndDefinition();
         }
 
-        private Dictionary<Guid,Bus> Expand(Guid id, bool root, Dictionary<Guid,Guid>? displayChildren) {
+        private Dictionary<Guid,Bus> Expand(Instance instance) {
+            Guid id=instance.Sheet.Id;
+            bool root=instance.Parent==null;
             if (active.Count >= 256 || !active.Add(id))
                 throw new InvalidDataException("子电路包含递归引用或层级过深。");
             if (!plans.TryGetValue(id, out var plan)) {
-                CircuitSheet sheet = document.FindSheet(id) ?? throw new InvalidDataException($"找不到子电路 {id}。");
-                plans[id] = plan = new SheetPlan(sheet);
+                plans[id] = plan = new SheetPlan(instance.Sheet);
             }
             partCount += plan.Elements.Count;
             if (partCount > 200000 ||
@@ -149,24 +155,16 @@ public sealed partial class CircuitSimulation {
                 local.Add(pair.Key, bus);
                 buses.Add(bus);
             }
-            if (root) {
-                foreach (var item in plan.Points) simulation.points[item.Key] = local[item.Value];
-                foreach (var item in plan.Wires) simulation.wires[item.Key] = local[item.Value];
-            }
+            var instanceParts=new Part[plan.Elements.Count];
+            simulation.instances.Add(instance,new InstanceState(plan,local,instanceParts));
             var boundary = new Dictionary<Guid,Bus>();
             foreach (var item in plan.Elements) {
                 CircuitElement element = item.Element;
                 var part = new Part { Element = element, Ports = item.Pins.Select(
                     p => new Port { Pin = p.Pin, Bus = local[p.Bus] }).ToArray() };
                 simulation.parts.Add(part);
-                bool panel = element.Kind == "Subcircuit" && element.Get("CircuitShape") == "Display";
-                if (root) simulation.visible.Add(element.Id,part);
-                else if (displayChildren != null && (panel || element.Kind is "Button" or "Led" or "SevenSegment" or "LedMatrix" or "Sensor" or "GraphicsArray")) {
-                    // Two instances of a panel reuse the same XML symbol IDs but have independent states.
-                    Guid runtimeId = Guid.NewGuid();
-                    simulation.visible.Add(runtimeId,part);
-                    displayChildren.Add(element.Id,runtimeId);
-                }
+                instanceParts[plan.Symbols[element.Id]]=part;
+                if(root) {part.Handle=element.Id;simulation.visible.Add(element.Id,part);}
                 switch (element.Kind) {
                 case "InputPin":
                 case "OutputPin":
@@ -175,8 +173,9 @@ public sealed partial class CircuitSimulation {
                     boundary.Add(element.DefinitionId,part.Ports[0].Bus);
                     break;
                 case "Subcircuit":
-                    if (panel && (root || displayChildren != null)) part.DisplayChildren = new();
-                    var child = Expand(element.DefinitionId, false, part.DisplayChildren);
+                    var childSheet=document.FindSheet(element.DefinitionId) ?? throw new InvalidDataException($"找不到子电路 {element.DefinitionId}。");
+                    part.Child=new Instance(childSheet,instance,element);
+                    var child = Expand(part.Child);
                     foreach (Port port in part.Ports) {
                         if (port.Pin.PinId is not Guid pinId || !child.TryGetValue(pinId,out var inner))
                             throw new InvalidDataException($"子电路 {element.Label} 的端口 {port.Pin.Name} 无法解析。");

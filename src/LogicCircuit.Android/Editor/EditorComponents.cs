@@ -106,14 +106,19 @@ public sealed partial class MainActivity
     private void Properties()
     {
         if(simulation!=null || canvas.SelectedIds.Count==0)return;
-        if(canvas.SelectedIds.Count>1){SelectionMenu();return;}
+        if(canvas.SelectedIds.Count>1){ShowSelectionSettings();return;}
         Guid id=canvas.SelectedIds.First();
         if (Sheet.Wires.FirstOrDefault(w=>w.Id==id) is { } wire)
         {
-            Message("导线",$"起点 ({wire.A.X}, {wire.A.Y})   终点 ({wire.B.X}, {wire.B.Y})\n\n拖动选中导线的端点可重新连接。");return;
+            WireSettings(wire);return;
         }
         var e=Sheet.Elements.FirstOrDefault(item=>item.Id==id);
-        if(e==null)return;
+        if(e!=null)ElementPropertiesMenu(e);
+    }
+
+    private void ElementPropertiesMenu(CircuitElement e)
+    {
+        var id=e.Id;
         var options=new List<(string,Action)>();
         if(e.Kind=="TextNote") options.Add(("编辑富文本与插图…",()=>EditRichNote(e)));
         if(Fields(e).Count>0) options.Add(("编辑属性…",()=>EditFields(e)));
@@ -125,7 +130,7 @@ public sealed partial class MainActivity
         if(e.Kind=="Subcircuit" && document.FindSheet(e.DefinitionId) is { } child) options.Add(("打开子电路图",()=>SelectSheet(child)));
         options.Add(("顺时针旋转 90°",()=>Edit(()=>Sheet.Rotate(id))));
         options.Add(("精确移动…",()=>EditPosition(e)));
-        options.Add(("删除元件",DeleteSelection));
+        options.Add(("删除元件",()=>Edit(()=>Sheet.Remove(id))));
         Menu(e.Label,options);
     }
 
@@ -145,16 +150,25 @@ public sealed partial class MainActivity
         box.AddView(input,new LinearLayout.LayoutParams(-1,-2));return input;
     }
 
-    private void FormDialog(string title,LinearLayout form,Action apply)
+    private AlertDialog FormDialog(string title,LinearLayout form,Action apply,bool selectionSettings=false)
     {
         var scroll=new ScrollView(this);
         scroll.AddView(form);
         var dialog=new AlertDialog.Builder(this).SetTitle(title)!.SetView(scroll)!.SetPositiveButton("应用",(_,_)=>{})!.SetNegativeButton("取消",(_,_)=>{})!.Create()!;
         dialog.Show();
+        if(selectionSettings)
+        {
+            var previous=selectionSettingsDialog;
+            selectionSettingsDialog=dialog;
+            dialog.DismissEvent+=(_,_)=>{
+                if(ReferenceEquals(selectionSettingsDialog,dialog)) selectionSettingsDialog=previous?.IsShowing==true?previous:null;
+            };
+        }
         dialog.Window!.SetSoftInputMode(SoftInput.StateAlwaysHidden|SoftInput.AdjustResize);
         dialog.GetButton((int)DialogButtonType.Positive)!.Click+=(_,_)=>{
             try {apply(); dialog.Dismiss();} catch(Exception ex){Notify(ex.Message);}
         };
+        return dialog;
     }
 
     private void EditPosition(CircuitElement e)
@@ -163,7 +177,7 @@ public sealed partial class MainActivity
         FormDialog("元件位置",box,()=>{
             if(!int.TryParse(x.Text,out int gx)||!int.TryParse(y.Text,out int gy))throw new FormatException("请输入整数网格坐标。");
             Edit(()=>Sheet.Move(e.Id,new(gx,gy)));
-        });
+        },selectionSettings:true);
     }
 
     private void EditFields(CircuitElement e)
@@ -198,7 +212,7 @@ public sealed partial class MainActivity
             if(e.Kind=="Splitter" && changed.Any(v=>v.Field.Key=="BitWidth" && int.TryParse(v.New,out int n) && n<int.Parse(v.Original)))
                 changed=changed.OrderBy(v=>v.Field.Key=="PinCount"?0:1).ToList();
             foreach(var item in changed) Sheet.SetProperty(e.Id,item.Field.Key,item.New);
-        }));
+        }),selectionSettings:true);
     }
 
     private void MemoryEditor(CircuitElement e)

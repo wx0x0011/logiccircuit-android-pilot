@@ -23,7 +23,8 @@ public sealed partial class MainActivity : Activity
     private DeviceInteractions devices = null!;
     private readonly List<HistoryEntry> undo = new();
     private readonly List<HistoryEntry> redo = new();
-    private sealed record HistoryEntry(string Xml, long Revision, Guid? Selected);
+    private sealed record HistoryEntry(string Xml, long Revision, Guid[] Selection);
+    private HistoryEntry CaptureHistory() => new(document.ToXml(), revision, canvas.SelectedIds.ToArray());
     private long revision, lastSavedRevision, nextRevision;
     private bool changed => revision != lastSavedRevision;
     private bool busy, resumed, automaticClock=true;
@@ -52,6 +53,7 @@ public sealed partial class MainActivity : Activity
         canvas.PlaceRequested += Place;
         canvas.InputChanged += (id,down) => SimulateInput(id,down);
         canvas.OpenRequested += OpenSymbol;
+        BindSelectionContextMenu();
         clockWork = new Java.Lang.Runnable(Clock);
         RefreshScene();
         if (state != null) {
@@ -75,6 +77,8 @@ public sealed partial class MainActivity : Activity
         resumed = false;
         devices.Deactivate();
         if (clockWork != null) clockHandler.RemoveCallbacks(clockWork);
+        ResetFrequencyMeter();
+        FlushClockSettings();
         base.OnPause();
     }
 
@@ -97,7 +101,7 @@ public sealed partial class MainActivity : Activity
 
     private void RefreshScene()
     {
-        canvas.SetScene(document, Sheet, simulation);
+        canvas.SetScene(document, VisibleSheet, simulation);
         canvas.Tool = simulation != null ? CanvasTool.Simulate : tool;
         RefreshControls();
     }
@@ -114,7 +118,7 @@ public sealed partial class MainActivity : Activity
     private void Edit(Action mutation)
     {
         if (busy || simulation != null) return;
-        var before = new HistoryEntry(document.ToXml(), revision, canvas.SelectedId);
+        var before = CaptureHistory();
         try
         {
             mutation();
@@ -130,6 +134,7 @@ public sealed partial class MainActivity : Activity
             document = CircuitDocument.Parse(before.Xml);
             revision = before.Revision;
             RefreshScene();
+            canvas.SetSelection(before.Selection);
             Message("未完成编辑", ex.Message);
         }
     }
@@ -153,12 +158,12 @@ public sealed partial class MainActivity : Activity
         if (busy || simulation != null || from.Count == 0) return;
         var item = from[^1];
         var restored = CircuitDocument.Parse(item.Xml);
-        Remember(to, new(document.ToXml(),revision,canvas.SelectedId));
+        Remember(to, CaptureHistory());
         from.RemoveAt(from.Count-1);
         document = restored;
         revision = item.Revision;
         RefreshScene();
-        canvas.SelectedId = item.Selected;
+        canvas.SetSelection(item.Selection);
         SaveDraft();
     }
 
@@ -173,7 +178,6 @@ public sealed partial class MainActivity : Activity
         placingKind = null; placingSheet = null; tool = CanvasTool.Select;
         canvas.SelectedId = null;
         RefreshScene();
-        canvas.FitToContent();
         SaveDraft();
     }
 
@@ -184,7 +188,6 @@ public sealed partial class MainActivity : Activity
         tool = CanvasTool.Select;
         canvas.SelectedId = null;
         RefreshScene();
-        canvas.FitToContent();
         SaveDraft();
     }
 
@@ -194,14 +197,18 @@ public sealed partial class MainActivity : Activity
         if (simulation != null) { StopSimulation(); RefreshScene(); return; }
         try
         {
-            var candidate = new CircuitSimulation(document,Sheet.Id);
+            var root=Guid.TryParse(document.GetProperty("StartupCircuitId"),out Guid configured)?
+                document.FindSheet(configured)??Sheet:Sheet;
+            var candidate = new CircuitSimulation(document,root.Id);
             if (!candidate.IsValid) { Message("电路无法运行", candidate.Error ?? "请检查连线与元件配置。"); return; }
             tool = CanvasTool.Select;
             simulation = candidate;
+            clockSettingsEdited=false;
+            ResetFrequencyMeter();
             canvas.SelectedId = null;
             RefreshScene();
-            instruments.Sample(document,Sheet.Id,simulation);
-        devices.SetAudio(resumed && simulation.SoundActive);
+            instruments.Sample(document,VisibleSheet.Id,simulation);
+            devices.SetAudio(resumed && simulation.SoundActive);
             ScheduleClock();
         }
         catch (Exception ex) { simulation = null; RefreshScene(); Message("电路无法运行",ex.Message); }
@@ -210,10 +217,15 @@ public sealed partial class MainActivity : Activity
     private void StopSimulation()
     {
         if (clockWork != null) clockHandler.RemoveCallbacks(clockWork);
-        if (simulation == null) return;
+        var previous=simulation;
+        if (previous == null) return;
         devices.Deactivate();
-        var before = new HistoryEntry(document.ToXml(),revision,canvas.SelectedId);
-        simulation.Stop();
+        canvas.CancelRuntimeTouch();
+        if (!ReferenceEquals(previous,simulation)) return;
+        FlushClockSettings();
+        ResetFrequencyMeter();
+        var before = CaptureHistory();
+        previous.Stop();
         simulation = null;
         if (document.ToXml() != before.Xml)
         {
@@ -224,6 +236,8 @@ public sealed partial class MainActivity : Activity
     private void SimulateInput(Guid id, bool down)
     {
         if (simulation == null || busy) return;
+        if(simulation.RuntimeId(id) is not Guid stableId)return;
+        id=stableId;
         var element = simulation.ResolveElement(id);
         if (element == null) return;
         if (down && element.Kind is "Memory" or "GraphicsArray") { LiveMemory(id,element);return; }
@@ -245,7 +259,7 @@ public sealed partial class MainActivity : Activity
             string error = simulation.Error ?? "电路无法稳定。";
             StopSimulation(); RefreshScene(); Message("仿真已停止",error); return;
         }
-        instruments.Sample(document,Sheet.Id,simulation);
+        instruments.Sample(document,VisibleSheet.Id,simulation);
         devices.SetAudio(resumed && simulation.SoundActive);
         canvas.SetSimulation(simulation);
     }
@@ -253,17 +267,29 @@ public sealed partial class MainActivity : Activity
     private void Clock()
     {
         if (simulation == null || !resumed || !automaticClock || busy) return;
-        simulation.Tick();
+        long start=SystemClock.UptimeMillis();
+        int ticks=0;
+        bool maximum=RunAtMaximum;
+        do {
+            simulation.Tick();ticks++;
+            if(!maximum || !simulation.IsValid || ticks>=256 || SystemClock.UptimeMillis()-start>=5)break;
+            instruments.Sample(document,VisibleSheet.Id,simulation,false);
+        } while(true);
+        CountClockTicks(ticks);
         SignalsChanged();
-        ScheduleClock();
+        ScheduleClock(start);
     }
 
-    private void ScheduleClock()
+    private void ScheduleClock(long startedAt=0)
     {
         if (clockWork == null) return;
         clockHandler.RemoveCallbacks(clockWork);
-        if (resumed && simulation != null && automaticClock && !busy)
-            clockHandler.PostDelayed(clockWork,500 / (int.TryParse(document.GetProperty("Frequency"),out int hz)?Math.Clamp(hz,1,50):2));
+        if (resumed && simulation != null && automaticClock && !busy) {
+            if(frequencyStarted==0)frequencyStarted=SystemClock.ElapsedRealtime();
+            long elapsed=startedAt==0?0:SystemClock.UptimeMillis()-startedAt;
+            long delay=RunAtMaximum?1:Math.Max(1,(long)Math.Round(500.0/ClockFrequency)-elapsed);
+            clockHandler.PostDelayed(clockWork,delay);
+        } else ResetFrequencyMeter();
     }
 
     private void Message(string title,string message) =>
@@ -273,7 +299,12 @@ public sealed partial class MainActivity : Activity
 
     private void OpenSymbol(Guid id)
     {
-        if (busy || simulation != null) return;
+        if(busy)return;
+        if(simulation!=null) {
+            var child=simulation.CurrentInstance.Children.FirstOrDefault(i=>i.Symbol?.Id==id);
+            if(child!=null)OpenRunningInstance(child);
+            return;
+        }
         var e = Sheet.Elements.FirstOrDefault(x=>x.Id==id);
         if (e == null) return;
         if (e.Kind == "Subcircuit" && document.FindSheet(e.DefinitionId) is { } sheet)

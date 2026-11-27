@@ -13,6 +13,7 @@ internal sealed partial class EditorInstruments {
     private readonly Activity activity;
     private CircuitSimulation? observed;
     private Guid observedSheet;
+    private CircuitSimulation.Instance? observedInstance;
     private CircuitElement[] channels = Array.Empty<CircuitElement>();
     private readonly Queue<string[]> history = new();
     private ListView? scope;
@@ -20,11 +21,12 @@ internal sealed partial class EditorInstruments {
 
     public EditorInstruments(Activity activity) { this.activity = activity; }
 
-    public void Sample(CircuitDocument document, Guid sheetId, CircuitSimulation? simulation) {
+    public void Sample(CircuitDocument document, Guid sheetId, CircuitSimulation? simulation,bool redraw=true) {
         if (simulation == null || !simulation.IsValid) return;
-        if (!ReferenceEquals(observed, simulation) || observedSheet != sheetId) {
+        if (!ReferenceEquals(observedInstance,simulation.CurrentInstance) || !ReferenceEquals(observed, simulation) || observedSheet != sheetId) {
             observed = simulation;
             observedSheet = sheetId;
+            observedInstance=simulation.CurrentInstance;
             channels = document.FindSheet(sheetId)?.Elements
                 .Where(e => e.Kind is "Probe" or "OutputPin" or "Led" or "SevenSegment")
                 .ToArray() ?? Array.Empty<CircuitElement>();
@@ -33,7 +35,7 @@ internal sealed partial class EditorInstruments {
         if (channels.Length == 0) return;
         if (history.Count >= Capacity) history.Dequeue();
         history.Enqueue(channels.Select(e => simulation.ReadSymbol(e.Id)).ToArray());
-        RefreshScope();
+        if(redraw)RefreshScope();
     }
 
     public void Show(CircuitDocument document, Guid sheetId, CircuitSimulation? simulation) {
@@ -99,7 +101,7 @@ internal sealed partial class EditorInstruments {
     }
 
     private void ShowScope(CircuitDocument document, Guid sheetId, CircuitSimulation? simulation) {
-        if (simulation != null && (!ReferenceEquals(observed, simulation) || observedSheet != sheetId))
+        if (simulation != null && (!ReferenceEquals(observedInstance,simulation.CurrentInstance) || !ReferenceEquals(observed, simulation) || observedSheet != sheetId))
             Sample(document, sheetId, simulation);
         if (simulation == null || !simulation.IsValid || observedSheet != sheetId || channels.Length == 0) {
             Message("示波器", simulation?.Error ?? "请先放置探针或输出元件，再启动仿真。");

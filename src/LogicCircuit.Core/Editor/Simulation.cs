@@ -9,8 +9,8 @@ namespace LogicCircuit.Editor;
 /// <summary>A running instance of one sheet, including independent instances of every child circuit.</summary>
 public sealed partial class CircuitSimulation {
     private readonly Dictionary<Guid, Part> visible = new();
-    private readonly Dictionary<GridPoint, Bus> points = new();
-    private readonly Dictionary<Guid, Bus> wires = new();
+    private readonly Dictionary<Instance,InstanceState> instances = new();
+    private InstanceState? currentState;
     private readonly List<Part> parts = new();
     private readonly List<int> soundInputs = new();
     private CircuitState? state;
@@ -18,6 +18,38 @@ public sealed partial class CircuitSimulation {
 
     public bool IsValid => Error == null;
     public string? Error { get; private set; }
+    public Instance RootInstance { get; private set; } = null!;
+    public Instance CurrentInstance { get; private set; } = null!;
+    public sealed class Instance {
+        private readonly List<Instance> children = new();
+        public CircuitSheet Sheet { get; }
+        public CircuitElement? Symbol { get; }
+        public Instance? Parent { get; }
+        public IReadOnlyList<Instance> Children => children;
+        internal Instance(CircuitSheet sheet, Instance? parent,CircuitElement? symbol) {
+            Sheet=sheet; Parent=parent; Symbol=symbol;
+            parent?.children.Add(this);
+        }
+    }
+    private sealed record InstanceState(SheetPlan Plan, Dictionary<int,Bus> Nets, Part[] Parts);
+    public bool SelectInstance(Instance instance) {
+        if (stopped || !IsValid || instance==null || !instances.TryGetValue(instance,out var data)) return false;
+        CurrentInstance=instance;
+        currentState=data;
+        return true;
+    }
+    private Part? FindPart(Guid id) {
+        if(currentState!=null && currentState.Plan.Symbols.TryGetValue(id,out int index)) return currentState.Parts[index];
+        return visible.GetValueOrDefault(id);
+    }
+    // UI handles stay bound to the exact device even if an input dialog outlives instance navigation.
+    private Guid Handle(Part part) {
+        if(part.Handle.HasValue)return part.Handle.Value;
+        Guid id=Guid.NewGuid();
+        visible.Add(id,part);part.Handle=id;
+        return id;
+    }
+    public Guid? RuntimeId(Guid symbolId) => FindPart(symbolId) is {} part ? Handle(part) : null;
     public bool SoundActive => !stopped && IsValid && state != null && soundInputs.Any(bit => state[bit] == State.On1);
 
     public CircuitSimulation(CircuitDocument document, Guid sheetId) {
@@ -58,7 +90,7 @@ public sealed partial class CircuitSimulation {
     }
 
     public bool SetInput(Guid symbolId, uint value) {
-        if (stopped || !IsValid || !visible.TryGetValue(symbolId, out var part) || !CanSet(part)) return false;
+        if (stopped || !IsValid || FindPart(symbolId) is not {} part || !CanSet(part)) return false;
         Assign(part,value);
         Evaluate(false);
         return IsValid;
@@ -68,8 +100,8 @@ public sealed partial class CircuitSimulation {
     public bool SetInputs(IReadOnlyDictionary<Guid,uint> inputs) {
         if (stopped || !IsValid) return false;
         foreach (var id in inputs.Keys)
-            if (!visible.TryGetValue(id, out var part) || !CanSet(part)) return false;
-        foreach (var pair in inputs) Assign(visible[pair.Key],pair.Value);
+            if (FindPart(id) is not {} part || !CanSet(part)) return false;
+        foreach (var pair in inputs) Assign(FindPart(pair.Key)!,pair.Value);
         Evaluate(false);
         return IsValid;
     }
@@ -83,20 +115,22 @@ public sealed partial class CircuitSimulation {
     }
 
     public bool ToggleInput(Guid symbolId) {
-        if (!visible.TryGetValue(symbolId, out var part) || part.Source == null) return false;
+        if (FindPart(symbolId) is not {} part || part.Source == null) return false;
         return SetInput(symbolId, unchecked(part.Source.Value + 1));
     }
 
     public bool SetButtonPressed(Guid symbolId, bool pressed) {
-        if (!visible.TryGetValue(symbolId, out var part) || part.Element.Kind != "Button") return false;
+        if (FindPart(symbolId) is not {} part || part.Element.Kind != "Button") return false;
         if (part.Element.Flag("IsToggle")) return !pressed || ToggleInput(symbolId);
         return SetInput(symbolId, (pressed ^ part.Element.Flag("Inverted")) ? 1u : 0u);
     }
 
-    public string ReadAt(GridPoint point) => IsValid && points.TryGetValue(point,out var bus) ? Render(bus) : "?";
-    public string ReadWire(Guid wireId) => IsValid && wires.TryGetValue(wireId,out var bus) ? Render(bus) : "?";
+    public string ReadAt(GridPoint point) => IsValid && currentState!=null && currentState.Plan.Points.TryGetValue(point,out int net)
+        ? Render(currentState.Nets[net]) : "?";
+    public string ReadWire(Guid wireId) => IsValid && currentState!=null && currentState.Plan.Wires.TryGetValue(wireId,out int net)
+        ? Render(currentState.Nets[net]) : "?";
     public string ReadSymbol(Guid symbolId) {
-        if (!IsValid || !visible.TryGetValue(symbolId,out var part)) return "?";
+        if (!IsValid || FindPart(symbolId) is not {} part) return "?";
         if (part.Element.Kind == "SevenSegment")
             return string.Concat(part.Ports.Select(p => Render(p.Bus)));
         if (part.Element.Kind is "TextNote" or "Subcircuit" or "LedMatrix" or "GraphicsArray") return "";
@@ -104,10 +138,10 @@ public sealed partial class CircuitSimulation {
         return port == null ? "" : Render(port.Bus);
     }
 
-    public DeviceMemory? GetMemory(Guid symbolId) => visible.GetValueOrDefault(symbolId)?.Memory;
-    public DeviceLedMatrix? GetDisplayMatrix(Guid symbolId) => visible.GetValueOrDefault(symbolId)?.Matrix;
+    public DeviceMemory? GetMemory(Guid symbolId) => FindPart(symbolId)?.Memory;
+    public DeviceLedMatrix? GetDisplayMatrix(Guid symbolId) => FindPart(symbolId)?.Matrix;
     public bool SetMemoryCell(Guid runtimeId, uint address, uint value) {
-        if (stopped || !IsValid || state == null || !visible.TryGetValue(runtimeId,out var part) ||
+        if (stopped || !IsValid || state == null || FindPart(runtimeId) is not {} part ||
             part.Memory is not { } memory || part.MemoryFunction == null) return false;
         if (!memory.IsGraphics && !part.Element.Flag("Writable") || address >= memory.CellCount ||
             value > DeviceSettings.Mask(memory.DataBitWidth)) return false;
@@ -118,11 +152,13 @@ public sealed partial class CircuitSimulation {
     }
 
     /// <summary>Instance-specific handle for a child inside a composite display, valid for this run.</summary>
-    public Guid? ResolveDisplayChild(Guid parentRuntimeId, Guid originalChildSymbolId) =>
-        visible.TryGetValue(parentRuntimeId,out var part) && part.DisplayChildren != null &&
-        part.DisplayChildren.TryGetValue(originalChildSymbolId,out var child) ? child : null;
+    public Guid? ResolveDisplayChild(Guid parentRuntimeId, Guid originalChildSymbolId) {
+        if(FindPart(parentRuntimeId)?.Child is not {} child) return null;
+        var data=instances[child];
+        return data.Plan.Symbols.TryGetValue(originalChildSymbolId,out int index) ? Handle(data.Parts[index]) : null;
+    }
 
-    public CircuitElement? ResolveElement(Guid runtimeId) => visible.GetValueOrDefault(runtimeId)?.Element;
+    public CircuitElement? ResolveElement(Guid runtimeId) => FindPart(runtimeId)?.Element;
 
     private string Render(Bus bus) {
         if (state == null) return "?";
@@ -162,7 +198,8 @@ public sealed partial class CircuitSimulation {
         public MemoryFunction? MemoryFunction;
         public DeviceSensor? Sensor;
         public DeviceLedMatrix? Matrix;
-        public Dictionary<Guid,Guid>? DisplayChildren;
+        public Instance? Child;
+        public Guid? Handle;
         public bool Tristate => Element.Kind is "TriState1" or "TriState2";
     }
 }

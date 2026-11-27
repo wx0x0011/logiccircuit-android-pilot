@@ -269,8 +269,17 @@ public sealed partial class CircuitSheet {
         if((first?wire.A:wire.B)==position) return;
         var fixedEnd=first?wire.B:wire.A;
         if(position==fixedEnd){ Remove(id);return; }
-        SplitAt(position,wire);
-        wire.End(first,position);
-        foreach(var p in ExistingEnds(fixedEnd,position).ToArray()) SplitAt(p);
+        SetWireEndpoints(wire, first ? position : wire.A, first ? wire.B : position);
+    }
+    public void SetWireEndpoints(Guid id, GridPoint a, GridPoint b) =>
+        SetWireEndpoints(wires.First(w => w.Id == id), a, b);
+    private void SetWireEndpoints(CircuitWire wire, GridPoint a, GridPoint b) {
+        if(a==b) throw new ArgumentException("A wire needs two distinct endpoints.");
+        if(a==wire.A && b==wire.B) return;
+        if(a!=wire.A) SplitAt(a,wire);
+        if(b!=wire.B) SplitAt(b,wire);
+        wire.End(true,a);
+        wire.End(false,b);
+        foreach(var p in ExistingEnds(a,b).ToArray()) SplitAt(p);
     }
 }

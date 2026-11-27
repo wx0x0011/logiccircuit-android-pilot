@@ -32,8 +32,8 @@ public sealed partial class CircuitCanvas
         float l=line/2,t=line/2,r=Math.Max(l+.01f,w-l),b=Math.Max(t+.01f,h-t);
         var (from,to,corner)=kind switch
         {
-            "Button" when on=>(Color.Rgb(185,195,184),Color.Rgb(227,233,227),3),
-            "Button"=>(Color.White,Color.Rgb(197,197,197),3),
+            "Button" when on=>(Color.Rgb(183,215,238),Color.Rgb(183,215,238),0),
+            "Button"=>(Color.Rgb(221,221,221),Color.Rgb(221,221,221),0),
             "InputPin" or "OutputPin" or "Constant"=>(PinLight,PinDark,6),
             "Sensor" or "Clock"=>(SensorLight,SensorDark,6),
             "Probe"=>(Color.White,Color.Rgb(229,229,229),9),
@@ -44,7 +44,7 @@ public sealed partial class CircuitCanvas
         };
         float radius=Math.Min(view.Scale*corner/18,Math.Min(w,h)/2);
         Fill(Device);
-        if (from==to) c.DrawRoundRect(l,t,r,b,radius,radius,paint);
+        if (from==to) { Fill(from); c.DrawRoundRect(l,t,r,b,radius,radius,paint); }
         else
         {
             c.Save(); c.Translate(l,t); c.Scale(r-l,b-t);
@@ -52,7 +52,9 @@ public sealed partial class CircuitCanvas
             c.DrawRoundRect(0,0,1,1,radius/(r-l),radius/(b-t),paint);
             paint.SetShader(null); c.Restore();
         }
-        Stroke(kind=="Unknown"?Fault:Ink,line); c.DrawRoundRect(l,t,r,b,radius,radius,paint);
+        var border=kind=="Button" ? (on?Color.Rgb(48,106,153):Color.Rgb(112,112,112)) :
+            kind=="Unknown" ? Fault : Ink;
+        Stroke(border,line); c.DrawRoundRect(l,t,r,b,radius,radius,paint);
     }
 
     private void DrawDesktopGate(Canvas c,string kind,float w,float h,float line)

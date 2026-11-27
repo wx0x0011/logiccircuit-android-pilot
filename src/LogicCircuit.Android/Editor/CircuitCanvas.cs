@@ -3,6 +3,7 @@ using Android.Content;
 using Android.Graphics;
 using Android.Views;
 using LogicCircuit.Editor;
+using System.Globalization;
 
 namespace LogicCircuit.AndroidPilot;
 
@@ -16,15 +17,24 @@ public sealed partial class CircuitCanvas : View
 
     private readonly float density;
     private readonly int touchSlop;
+    private readonly int doubleTapSlop;
     private readonly CircuitViewport view;
     private SymbolView[] symbols = [];
     private CircuitWire[] wires = [];
     private GridPoint[] junctions = [];
+    private readonly Dictionary<GridPoint,CircuitWire> freeWireEnds=[];
+    private GridPoint[] contactPoints=[];
     private CircuitSimulation? simulation;
     private Guid? sheetId;
     private Guid? selected;
     private readonly HashSet<Guid> selection = [];
     private bool fitPending;
+    private bool automaticViewPending, framedRun;
+    private (float Scale,float X,float Y)? fittedViewport;
+    private float? sourceZoomPercent;
+    private object? instance;
+    private CircuitDocument? currentDocument;
+    private (float Scale,float X,float Y) ViewportPosition => (view.Scale,view.OffsetX,view.OffsetY);
     private CanvasTool tool;
     private readonly Paint paint = new(PaintFlags.AntiAlias);
     private readonly global::Android.Graphics.Path gatePath = new();
@@ -46,7 +56,9 @@ public sealed partial class CircuitCanvas : View
     private CircuitCanvas(Context context, float? renderDensity) : base(context)
     {
         density = renderDensity ?? Resources?.DisplayMetrics?.Density ?? 1;
-        touchSlop = ViewConfiguration.Get(context)?.ScaledTouchSlop ?? (int)(8 * density);
+        var configuration=ViewConfiguration.Get(context);
+        touchSlop=configuration?.ScaledTouchSlop ?? (int)(8*density);
+        doubleTapSlop=configuration?.ScaledDoubleTapSlop ?? (int)(100*density);
         view = new CircuitViewport(density);
         view.ZoomChanged+=percent=>ZoomPercentChanged?.Invoke(percent);
         Clickable = true;
@@ -64,7 +76,8 @@ public sealed partial class CircuitCanvas : View
             if (tool == value) return;
             CancelGesture();
             route.Clear();
-            lastTap = null;
+            pendingReconnect=null;
+            ForgetTaps();
             tool = value;
             Invalidate();
         }
@@ -85,6 +98,8 @@ public sealed partial class CircuitCanvas : View
     {
         var next = ids.Distinct().ToArray();
         if (selection.SetEquals(next)) return;
+        CancelSelectionHold();
+        pendingReconnect=null;
         selection.Clear(); selection.UnionWith(next);
         selected = next.Length == 0 ? null : next[0];
         SelectionChanged?.Invoke(selected);
@@ -111,18 +126,24 @@ public sealed partial class CircuitCanvas : View
 
     public void SetScene(CircuitDocument document, CircuitSheet sheet, CircuitSimulation? simulation = null)
     {
-        bool changed = sheetId != sheet.Id;
-        if (changed)
+        bool changed = sheetId != sheet.Id || !ReferenceEquals(currentDocument,document);
+        bool instanceChanged=!ReferenceEquals(instance,simulation?.CurrentInstance);
+        bool enterRun=this.simulation==null && simulation!=null;
+        bool frameRun=enterRun && !framedRun && fittedViewport==ViewportPosition;
+        if (changed || instanceChanged)
         {
-            CancelGesture();
-            route.Clear();
-            lastTap = null;
+            CancelRuntimeTouch();
         }
+        if (changed) framedRun=false;
+        currentDocument=document;
+        sourceZoomPercent=float.TryParse(document.GetProperty("Zoom"),NumberStyles.Float,CultureInfo.InvariantCulture,out var z) && float.IsFinite(z) && z>0
+            ? Math.Clamp(z*100,10,300) : null;
         sheetId = sheet.Id;
-        portLabels.Clear(); portLabelIds.Clear();
+        portLabels.Clear(); portLabelIds.Clear(); jamLabels.Clear();
         ReleaseNotes();
-        if (changed || !ReferenceEquals(this.simulation, simulation)) ReleaseBitmaps();
+        if (changed || instanceChanged || !ReferenceEquals(this.simulation, simulation)) ReleaseBitmaps();
         this.simulation = simulation;
+        instance=simulation?.CurrentInstance;
         symbols = sheet.Elements.Select(e => new SymbolView(e, CircuitGeometry.Bounds(e), CircuitGeometry.Pins(e),
             DisplayChildren(e, []))).ToArray();
         wires = sheet.Wires.ToArray();
@@ -131,33 +152,70 @@ public sealed partial class CircuitCanvas : View
         foreach (var wire in wires) { Count(wire.A); Count(wire.B); }
         foreach (var symbol in symbols) foreach (var pin in symbol.Pins) Count(pin.Point);
         junctions = branches.Where(pair => pair.Value >= 3).Select(pair => pair.Key).ToArray();
+        contactPoints=branches.Keys.ToArray();
+        freeWireEnds.Clear();
+        foreach (var wire in wires)
+        {
+            if (branches[wire.A]==1) freeWireEnds.Add(wire.A,wire);
+            if (branches[wire.B]==1) freeWireEnds.Add(wire.B,wire);
+        }
+        pendingReconnect=null;
         diagramBounds=ContentBounds();
         PreviewPaletteDrop(null);
-        if (changed) SelectedId = null;
+        if (changed || instanceChanged) SelectedId = null;
         else if (selection.Count > 0)
             SetSelection(symbols.Select(s => s.Element.Id).Concat(wires.Select(w => w.Id)).Where(selection.Contains));
         ContentDescription = $"电路画布，{sheet.Name}，{symbols.Length} 个元件，{wires.Length} 段导线";
-        if (changed) FitToContent();
+        if (changed || frameRun) FitAutomatic(simulation!=null);
         Invalidate();
     }
 
     public void SetSimulation(CircuitSimulation? snapshot)
     {
-        if (!ReferenceEquals(simulation, snapshot)) ReleaseBitmaps();
+        if (!ReferenceEquals(simulation,snapshot) || !ReferenceEquals(instance,snapshot?.CurrentInstance))
+        {
+            CancelRuntimeTouch(); ReleaseBitmaps(); portLabels.Clear(); portLabelIds.Clear();
+        }
+        instance=snapshot?.CurrentInstance;
         simulation = snapshot;
         Invalidate();
     }
 
+    internal void CancelRuntimeTouch()
+    {
+        CancelGesture(); route.Clear(); pendingReconnect=null; ForgetTaps();
+    }
+
     public void FitToContent()
     {
+        automaticViewPending=false;
         if (Width <= 0 || Height <= 0) { fitPending = true; return; }
         fitPending = false;
         if (symbols.Length==0 && wires.Length==0) view.Reset();
         else view.Fit(diagramBounds.Left,diagramBounds.Top,diagramBounds.Right,diagramBounds.Bottom,Width,Height);
+        fittedViewport=ViewportPosition;
         Invalidate();
     }
 
-    private (float Left, float Top, float Right, float Bottom) ContentBounds()
+    private void FitAutomatic(bool running)
+    {
+        automaticViewPending=true;
+        if (Width<=0 || Height<=0) { fitPending=true; return; }
+        fitPending=false;
+        if (symbols.Length==0 && wires.Length==0) view.Reset();
+        else
+        {
+            var bounds=running ? ContentBounds(onlyElectrical:true) : diagramBounds;
+            view.Fit(bounds.Left,bounds.Top,bounds.Right,bounds.Bottom,Width,Height);
+            if (sourceZoomPercent is float saved && view.ZoomPercent>saved)
+                view.SetZoomPercent(saved,Width/2f,Height/2f);
+        }
+        if (running) framedRun=true;
+        fittedViewport=ViewportPosition;
+        Invalidate();
+    }
+
+    private (float Left, float Top, float Right, float Bottom) ContentBounds(bool onlyElectrical=false)
     {
         float left = float.PositiveInfinity, top = float.PositiveInfinity;
         float right = float.NegativeInfinity, bottom = float.NegativeInfinity;
@@ -168,11 +226,13 @@ public sealed partial class CircuitCanvas : View
         }
         foreach (var symbol in symbols)
         {
+            if (onlyElectrical && symbol.Element.Kind=="TextNote") continue;
             var b = symbol.Bounds;
             Include(b.X, b.Y); Include((float)b.X + b.Width, (float)b.Y + b.Height);
             foreach (var pin in symbol.Pins) Include(pin.Point.X, pin.Point.Y);
         }
         foreach (var wire in wires) { Include(wire.A.X, wire.A.Y); Include(wire.B.X, wire.B.Y); }
+        if (float.IsInfinity(left) && onlyElectrical) return diagramBounds;
         if (float.IsInfinity(left)) { left = -5; right = 5; top = -4; bottom = 4; }
         return (left, top, right, bottom);
     }
@@ -193,13 +253,23 @@ public sealed partial class CircuitCanvas : View
     protected override void OnSizeChanged(int w, int h, int oldw, int oldh)
     {
         base.OnSizeChanged(w, h, oldw, oldh);
-        if (fitPending || oldw <= 0 || oldh <= 0) FitToContent();
+        if (fitPending || oldw<=0 || oldh<=0 || fittedViewport==ViewportPosition)
+        {
+            if (automaticViewPending) FitAutomatic(simulation!=null);
+            else FitToContent();
+        }
         else view.Pan((w - oldw) / 2f, (h - oldh) / 2f);
     }
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { ReleaseBitmaps(); ReleaseNotes(); ReleaseShaders(); paint.Dispose(); gatePath.Dispose(); }
+        if (disposing)
+        {
+            if (probeInspection!=null) { RemoveCallbacks(probeInspection); probeInspection.Dispose(); probeInspection=null; }
+            CancelSelectionHold();
+            selectionHold?.Dispose(); selectionHold=null;
+            ReleaseBitmaps(); ReleaseNotes(); ReleaseShaders(); paint.Dispose(); gatePath.Dispose();
+        }
         base.Dispose(disposing);
     }
 }

@@ -94,6 +94,98 @@ public sealed partial class CircuitCanvas
             f.Single(MotionEventActions.Up,ex+1,ey-1);
             Require(f.Connections==1 && f.Sheet.Wires.Any(w=>w.A==a && w.B==b),"导线端点不匹配");
         });
+        Check("续线起笔吸附到最近端点，取消和双指接管不提交", f =>
+        {
+            var pin=CircuitGeometry.Pins(f.Sink).Single().Point;
+            var tip=new GridPoint(pin.X-1,pin.Y);
+            var seed=f.Sheet.AddWire(new(tip.X-3,tip.Y+2),tip);
+            f.View.SetScene(f.Document,f.Sheet); f.View.FitToContent();
+            f.View.SetZoomPercent(25); f.View.Tool=CanvasTool.Wire;
+            // Both the pin and the wire endpoint are within the touch tolerance at this scale.
+            var p=f.View.TestGridLocation(tip.X+.42f,tip.Y);
+            var end=new GridPoint(tip.X-4,tip.Y-3);
+            var to=f.View.TestGridLocation(end.X,end.Y);
+            f.Single(MotionEventActions.Down,p.X,p.Y); f.Single(MotionEventActions.Move,to.X,to.Y);
+            f.Single(MotionEventActions.Cancel,to.X,to.Y);
+            Require(f.Connections==0 && f.Sheet.Wires.Count==1,"系统取消后仍然生成了导线");
+            f.Single(MotionEventActions.Down,p.X,p.Y); f.Single(MotionEventActions.Move,to.X,to.Y);
+            f.Dual(MotionEventActions.PointerDown,1,to.X,to.Y,to.X+100,to.Y);
+            f.Dual(MotionEventActions.PointerUp,1,to.X,to.Y,to.X+100,to.Y);
+            f.Single(MotionEventActions.Up,to.X,to.Y);
+            Require(f.Connections==0 && f.Sheet.Wires.Count==1,"双指接管仍然生成了导线");
+            f.Single(MotionEventActions.Down,p.X,p.Y); f.Single(MotionEventActions.Move,to.X,to.Y);
+            f.Single(MotionEventActions.Up,to.X,to.Y);
+            Require(f.Connections==1 && f.Sheet.Wires.Count==2 && f.Sheet.Wires.Any(w=>w.Id!=seed.Id && w.A==tip && w.B==end),
+                "相邻引脚抢占了更近的自由端，或释放未吸附到目标");
+        });
+        Check("30% 缩放的自由端指触容差、邻线和抬手抖动", f =>
+        {
+            GridPoint tip=new(24,14), dest=new(29,19);
+            var seed=f.Sheet.AddWire(new(17,14),tip);
+            f.View.SetScene(f.Document,f.Sheet); f.View.FitToContent(); f.View.SetZoomPercent(30);
+            f.View.view.Pan(f.View.Width/2f-f.View.view.X(tip.X),f.View.Height/2f-f.View.view.Y(tip.Y));
+            var p=f.View.TestGridLocation(tip.X,tip.Y);
+            void Drag(float x,float y,GridPoint end)
+            {
+                var to=f.View.TestGridLocation(end.X,end.Y);
+                f.Single(MotionEventActions.Down,x,y); f.Single(MotionEventActions.Move,to.X,to.Y);
+                f.Single(MotionEventActions.Up,to.X,to.Y);
+            }
+            float dp=f.View.density;
+            foreach(var (dx,dy) in new (float,float)[]{(-7,0),(6,4),(0,-11.5f)})
+            {
+                Drag(p.X+dx*dp,p.Y+dy*dp,dest);
+                var extension=f.Sheet.Wires.SingleOrDefault(w=>w.Id!=seed.Id);
+                Require(extension!=null && extension.A==tip && extension.B==dest,
+                    $"30% 缩放、偏移 ({dx},{dy})dp 时未从精确自由端续线");
+                f.Sheet.Remove(extension!.Id); f.View.SetScene(f.Document,f.Sheet);
+            }
+            // Move less than the system touch slop across the halfway line between two one-grid-spaced ends.
+            var near=new GridPoint(25,14); var far=new GridPoint(25,18);
+            f.Sheet.AddWire(near,far); f.View.SetScene(f.Document,f.Sheet); f.View.Tool=CanvasTool.Wire;
+            float grid=f.View.view.Scale;
+            f.Single(MotionEventActions.Down,p.X+.40f*grid,p.Y);
+            f.Single(MotionEventActions.Up,p.X+.60f*grid,p.Y);
+            var endPoint=f.View.TestGridLocation(far.X,far.Y);
+            f.Single(MotionEventActions.Down,endPoint.X,endPoint.Y); f.Single(MotionEventActions.Up,endPoint.X,endPoint.Y);
+            Require(f.Sheet.Wires.Any(w=>w.A==tip && w.B==far),"首次点按抬起时改到了相邻线端");
+            // A separate wire body at the touch point wins over its neighboring free endpoint.
+            var loose=new GridPoint(34,18);
+            f.Sheet.AddWire(new(28,18),loose); f.Sheet.AddWire(new(31,17),new(38,17));
+            f.View.SetScene(f.Document,f.Sheet);
+            var body=new GridPoint(34,17); var bodyEnd=new GridPoint(37,13);
+            var q=f.View.TestGridLocation(body.X,body.Y); Drag(q.X,q.Y,bodyEnd);
+            Require(f.Sheet.Wires.Any(w=>w.A==body && w.B==bodyEnd),"邻近自由端抢占了另一段导线的内部连接点");
+        });
+
+        Check("已连端改接、多选整体移动与导线工具优先级", f =>
+        {
+            GridPoint joint=new(5,7), free=new(9,7), end=new(9,9);
+            var seed=f.Sheet.AddWire(joint,free);
+            var branch=f.Sheet.AddWire(joint,new(5,9));
+            f.View.SetScene(f.Document,f.Sheet); f.View.FitToContent();
+            void Drag(GridPoint start)
+            {
+                var p=f.View.TestGridLocation(start.X,start.Y); var to=f.View.TestGridLocation(end.X,end.Y);
+                f.Single(MotionEventActions.Down,p.X,p.Y); f.Single(MotionEventActions.Move,to.X,to.Y);
+                f.Single(MotionEventActions.Up,to.X,to.Y);
+            }
+            var reconnects=new List<(Guid Id,bool First,GridPoint End)>();
+            var moves=new List<Guid[]>();
+            f.View.WireEndRequested+=(id,first,x,y)=>reconnects.Add((id,first,new(x,y)));
+            f.View.MoveSelectionRequested+=(ids,dx,dy)=>moves.Add(ids.ToArray());
+            f.View.SelectedId=seed.Id;
+            Drag(joint);
+            Require(reconnects.SequenceEqual(new[]{(seed.Id,true,end)}) && f.Connections==0,"单选的已连接端未按原方式改接");
+            f.View.SetSelection([seed.Id,branch.Id]);
+            Drag(free);
+            Require(moves.Count==1 && moves[0].ToHashSet().SetEquals(new[]{seed.Id,branch.Id}) && f.Connections==0,
+                "普通选择工具抢占了多选组拖动");
+            f.View.Tool=CanvasTool.Wire; Drag(free);
+            Require(moves.Count==1 && reconnects.Count==1 && f.Connections==1 && f.Sheet.Wires.Any(w=>w.A==free && w.B==end),
+                "导线工具未从已选组的自由端续接");
+        });
+
         Check("框选后整体移动", f =>
         {
             f.View.Tool=CanvasTool.Marquee;
@@ -108,6 +200,83 @@ public sealed partial class CircuitCanvas
             f.Single(MotionEventActions.Down,p.X,p.Y); f.Single(MotionEventActions.Move,p.X+step,p.Y); f.Single(MotionEventActions.Up,p.X+step,p.Y);
             Require(edits==1 && f.Moves==0,"多选未作为单次编辑提交");
         });
+        Check("选择工具双击按住反向框选元件与导线", f =>
+        {
+            var wire=f.Sheet.AddWire(new(5,5),new(8,5));
+            f.View.SetScene(f.Document,f.Sheet);
+            var start=CircuitGeometry.Bounds(f.Source);
+            var end=CircuitGeometry.Bounds(f.Sink);
+            float x=f.View.view.X(end.X+end.Width+1), y=f.View.view.Y(Math.Max(end.Y+end.Height,5)+1);
+            float ex=f.View.view.X(start.X-1), ey=f.View.view.Y(start.Y-1);
+            float ox=f.View.view.OffsetX, oy=f.View.view.OffsetY;
+            f.Single(MotionEventActions.Down,x,y); f.Single(MotionEventActions.Up,x,y);
+            f.Advance(80);
+            f.Single(MotionEventActions.Down,x,y);
+            f.Advance(ViewConfiguration.DoubleTapTimeout+80); // The second contact is already down.
+            f.Single(MotionEventActions.Move,ex,ey);
+            Require(f.View.SelectedIds.Count==0 && f.View.view.OffsetX==ox && f.View.view.OffsetY==oy,
+                "框选预览提前改变了选择或画布位置");
+            f.Single(MotionEventActions.Up,ex,ey);
+            Require(f.View.SelectedIds.ToHashSet().SetEquals(new[]{f.Source.Id,f.Sink.Id,wire.Id}) &&
+                f.Moves==0 && f.Connections==0,"普通选择工具未完整框选元件和导线");
+        });
+        Check("框选取消、双指接管和过期第二按恢复平移", f =>
+        {
+            const float x=68, y=56;
+            void StartRectangle()
+            {
+                f.Single(MotionEventActions.Down,x,y); f.Single(MotionEventActions.Up,x,y);
+                f.Advance(80); f.Single(MotionEventActions.Down,x,y);
+                f.Single(MotionEventActions.Move,x+80,y+48);
+                Require(f.View.gesture==Gesture.Marquee && f.View.moved,"第二按拖动未启动框选");
+            }
+            StartRectangle();
+            f.Single(MotionEventActions.Cancel,x+80,y+48);
+            Require(f.View.SelectedIds.Count==0 && f.View.gesture==Gesture.None,"系统取消提交了矩形");
+            StartRectangle();
+            float scale=f.View.view.Scale;
+            f.Dual(MotionEventActions.PointerDown,1,x+80,y+48,x+180,y+48);
+            f.Dual(MotionEventActions.Move,0,x+60,y+48,x+200,y+48);
+            f.Dual(MotionEventActions.PointerUp,1,x+60,y+48,x+200,y+48);
+            f.Single(MotionEventActions.Up,x+60,y+48);
+            Require(f.View.view.Scale>scale && f.View.SelectedIds.Count==0 && f.Moves==0 && f.Connections==0,
+                "双指未接管框选或提交了编辑");
+            f.Single(MotionEventActions.Down,x,y); f.Single(MotionEventActions.Up,x,y);
+            f.Advance(ViewConfiguration.DoubleTapTimeout+100);
+            float ox=f.View.view.OffsetX;
+            f.Single(MotionEventActions.Down,x,y); f.Single(MotionEventActions.Move,x+90,y);
+            f.Single(MotionEventActions.Up,x+90,y);
+            Require(Math.Abs(f.View.view.OffsetX-ox-90)<1 && f.View.SelectedIds.Count==0,
+                "过期第二按未按普通单指拖动平移");
+        });
+
+        Check("混合选区与线端长按只发出一次操作菜单", f =>
+        {
+            var wire=f.Sheet.AddWire(new(5,6),new(9,6));
+            f.View.SetScene(f.Document,f.Sheet);
+            f.View.SetSelection([f.Source.Id,wire.Id]);
+            var hits=new List<(float X,float Y)>();
+            f.View.SelectionMenuRequested+=(x,y)=>hits.Add((x,y));
+            void Hold(float x,float y)
+            {
+                f.Single(MotionEventActions.Down,x,y);
+                f.Advance(ViewConfiguration.LongPressTimeout+50);
+                f.Single(MotionEventActions.Move,x,y); f.Single(MotionEventActions.Up,x,y);
+            }
+            var body=f.Center();
+            Hold(body.X,body.Y);
+            Require(hits.SequenceEqual(new[]{body}) && f.View.SelectedIds.ToHashSet().SetEquals(new[]{f.Source.Id,wire.Id}),
+                "长按改变了原有混合选区、菜单位置或触发次数");
+            f.View.SelectedId=wire.Id;
+            var endpoint=(f.View.view.X(wire.A.X),f.View.view.Y(wire.A.Y));
+            Hold(endpoint.Item1,endpoint.Item2);
+            Require(hits.Count==2 && hits[^1]==endpoint && f.View.SelectedId==wire.Id && wire.A==new GridPoint(5,6),
+                "线端长按未显示菜单、重复显示或意外移动了线端");
+            f.View.SelectedId=null;
+            Hold(body.X,body.Y);
+            Require(hits.Count==2 && f.Moves==0 && f.Connections==0,"未选中的对象误弹出选区菜单");
+        });
+
         Check("折线以一次事务提交，取消不落线", f =>
         {
             f.View.Tool=CanvasTool.Wire;
@@ -157,6 +326,33 @@ public sealed partial class CircuitCanvas
             f.Single(MotionEventActions.Down,x,y); f.Single(MotionEventActions.Up,x,y);
             Require(id1!=id2 && hit==id2 && sim.ReadSymbol(id2)!=initial && sim.ReadSymbol(id1)==initial,"按钮命中其他面板实例");
             sim.Stop();
+            // A real momentary STEP acts on both press and release; cancelling RESET must release it too.
+            var step=f.Sheet.Add("Button",new(3,17),"STEP");
+            var reset=f.Sheet.Add("Button",new(3,23),"RESET");
+            foreach (var key in new[]{step,reset})
+            {
+                f.Sheet.SetProperty(key.Id,"IsToggle","false");
+                f.Sheet.SetProperty(key.Id,"Width","8");
+                f.Sheet.SetProperty(key.Id,"Height","3");
+            }
+            var cpu=new CircuitSimulation(f.Document,f.Sheet.Id);
+            f.View.SetScene(f.Document,f.Sheet,cpu); f.View.FitToContent();
+            var edges=new List<(Guid Id,bool Down)>();
+            f.View.InputChanged+=(id,down)=> {edges.Add((id,down));cpu.SetButtonPressed(id,down);};
+            foreach (var key in new[]{step,reset})
+            {
+                Guid handle=cpu.RuntimeId(key.Id)!.Value;
+                var bounds=CircuitGeometry.Bounds(key);
+                x=f.View.view.X(bounds.X+bounds.Width/2f); y=f.View.view.Y(bounds.Y+bounds.Height/2f);
+                f.Single(MotionEventActions.Down,x,y);
+                Require(cpu.ReadSymbol(key.Id)=="1" && edges[^1]==(handle,true),"实时按压未生效");
+                f.Single(MotionEventActions.Move,x+f.View.touchSlop+1,y);
+                Require(cpu.ReadSymbol(key.Id)=="1","手指在键面内移动导致提前释放");
+                f.Single(key==step?MotionEventActions.Up:MotionEventActions.Cancel,x,y);
+                Require(cpu.ReadSymbol(key.Id)=="0" && edges[^1]==(handle,false),"按钮未实时释放");
+            }
+            Require(edges.Count==4,"每次按压应发出两个边沿");
+            cpu.Stop();
         });
         Check("整图 PNG、稀疏电路标签与密集全图", f =>
         {
@@ -187,10 +383,12 @@ public sealed partial class CircuitCanvas
             using var native=new Canvas(target);
             small.SetScene(doc,sheet,sim);
             small.OnDraw(native);
-            var captions=small.portLabels.ToDictionary(p=>p.Name,p=>p.Value);
-            Require(captions.Count==4 && captions["A"]=="1" && captions["B"]=="0" &&
-                captions["S"]=="1" && captions["C"]=="0" && small.labelFont>=13,"全图端口与信号未清楚显示");
+            Require(small.portLabels.Count==0 && sim.ReadSymbol(s.Id)=="1" && sim.ReadSymbol(carry.Id)=="0" &&
+                WireColor("1")==WireColor("0") && WireColor("?")==Fault,"运行显示的探针或导线样式错误");
             sim.Stop();
+            small.SetScene(doc,sheet); small.OnDraw(native);
+            var captions=small.portLabels.Select(p=>p.Name).ToHashSet();
+            Require(captions.SetEquals(new[]{"A","B","S","C"}) && small.labelFont>=13,"编辑全图端口标签不可辨认");
             for (int i=0;i<64;i++) sheet.Add("Probe",new(4*(i%8),5*(i/8)),"P"+i);
             small.SetScene(doc,sheet);
             small.FitToContent(); small.OnDraw(native);
@@ -241,6 +439,7 @@ public sealed partial class CircuitCanvas
             var b=CircuitGeometry.Bounds(Source);
             return (View.view.X(b.X+b.Width/2f),View.view.Y(b.Y+b.Height/2f));
         }
+        internal void Advance(int milliseconds) => now+=milliseconds;
         internal void Single(MotionEventActions action,float x,float y,int id=7)
             => Send(action,0,[(id,x,y)]);
         internal void Dual(MotionEventActions action,int actionIndex,float x,float y,float bx,float by)
