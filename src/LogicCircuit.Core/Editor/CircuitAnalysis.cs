@@ -14,24 +14,32 @@ public sealed class CircuitTruthTable {
     private readonly int[] widths;
     public int RowCount { get; }
 
-    public CircuitTruthTable(CircuitDocument document, Guid sheetId) {
-        var sheet = document.FindSheet(sheetId) ?? throw new ArgumentException("找不到选中的电路。");
+    public CircuitTruthTable(CircuitDocument document, Guid sheetId, bool externalPinsOnly = false) {
+        var sheet = document.FindSheet(sheetId) ?? throw new ArgumentException("The selected circuit could not be found.");
         CombinationalDependencies.Check(document, sheetId,
-            current => new InvalidOperationException($"图纸 {current.Name} 含信号反馈。请用示波器观察时序。"),
+            current => new InvalidOperationException($"Circuit '{current.Name}' contains a feedback loop. Use the oscilloscope to observe its signals over time."),
             validate: current => {
                 if (current.Elements.Any(e => e.Kind is "Clock" or "Sensor" or "GraphicsArray" ||
                     e.Kind == "Memory" && e.Flag("Writable")))
-                    throw new InvalidOperationException("这个电路包含时序输入或可写存储器。请使用示波器观察随时间变化的输出。");
+                    throw new InvalidOperationException("This circuit contains a clocked input or writable memory. Use the oscilloscope to observe its outputs over time.");
             });
-        inputs = sheet.Elements.Where(e => e.Kind is "InputPin" or "Button").ToArray();
-        outputs = sheet.Elements.Where(e => e.Kind is "OutputPin" or "Probe" or "Led" or "SevenSegment").ToArray();
-        if (outputs.Length == 0) throw new InvalidOperationException("在图纸上放置输出引脚、探针或 LED 后可以生成真值表。");
+        if (externalPinsOnly) {
+            var pins = CircuitGeometry.OrderedPins(sheet).ToArray();
+            inputs = pins.Where(p => p.Kind == "InputPin").ToArray();
+            outputs = pins.Where(p => p.Kind == "OutputPin").ToArray();
+            if (inputs.Length == 0 || outputs.Length == 0)
+                throw new InvalidOperationException("Add at least one input pin and one output pin to generate a truth table.");
+        } else {
+            inputs = sheet.Elements.Where(e => e.Kind is "InputPin" or "Button").ToArray();
+            outputs = sheet.Elements.Where(e => e.Kind is "OutputPin" or "Probe" or "Led" or "SevenSegment").ToArray();
+        }
+        if (outputs.Length == 0) throw new InvalidOperationException("Add an output pin, probe, or LED to generate a truth table.");
         widths = inputs.Select(e => int.TryParse(e.Get("BitWidth","1"), out int n) ? Math.Clamp(n,1,32) : 1).ToArray();
         int bits = widths.Sum();
-        if (bits > 16) throw new InvalidOperationException($"输入共 {bits} 位。交互真值表支持最多 16 位，较大电路可按子电路查看。");
+        if (bits > 16) throw new InvalidOperationException($"The inputs span {bits} bits. The interactive truth table supports up to 16 bits. Open a subcircuit to inspect a smaller set of inputs.");
         RowCount = 1 << bits;
         simulation = new CircuitSimulation(document, sheetId);
-        if (!simulation.IsValid) throw new InvalidOperationException(simulation.Error ?? "仿真无法启动。");
+        if (!simulation.IsValid) throw new InvalidOperationException(simulation.Error ?? "The simulation could not start.");
     }
 
     public string Page(int first, int count, CancellationToken cancellationToken = default) {
@@ -52,7 +60,7 @@ public sealed class CircuitTruthTable {
                 if (i != 0) text.Append('\t');
                 text.Append(value.ToString(CultureInfo.InvariantCulture));
             }
-            if (!simulation.SetInputs(vector)) throw new InvalidOperationException(simulation.Error ?? "无法计算此行。");
+            if (!simulation.SetInputs(vector)) throw new InvalidOperationException(simulation.Error ?? "This row could not be evaluated.");
             if (inputs.Length != 0) text.Append("\t│\t");
             text.AppendJoin('\t', outputs.Select(o => simulation.ReadSymbol(o.Id))).AppendLine();
         }

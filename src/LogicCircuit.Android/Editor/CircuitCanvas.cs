@@ -63,7 +63,7 @@ public sealed partial class CircuitCanvas : View
         view.ZoomChanged+=percent=>ZoomPercentChanged?.Invoke(percent);
         Clickable = true;
         Focusable = true;
-        ContentDescription = "电路画布";
+        ContentDescription = "Circuit canvas";
         paint.StrokeCap = Paint.Cap.Round;
         paint.StrokeJoin = Paint.Join.Round;
     }
@@ -165,7 +165,7 @@ public sealed partial class CircuitCanvas : View
         if (changed || instanceChanged) SelectedId = null;
         else if (selection.Count > 0)
             SetSelection(symbols.Select(s => s.Element.Id).Concat(wires.Select(w => w.Id)).Where(selection.Contains));
-        ContentDescription = $"电路画布，{sheet.Name}，{symbols.Length} 个元件，{wires.Length} 段导线";
+        ContentDescription = $"Circuit canvas, {sheet.Name}. Components: {symbols.Length}. Wire segments: {wires.Length}.";
         if (changed || frameRun) FitAutomatic(simulation!=null);
         Invalidate();
     }

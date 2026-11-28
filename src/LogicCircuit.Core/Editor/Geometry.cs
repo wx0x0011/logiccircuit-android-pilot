@@ -244,6 +244,12 @@ public static class CircuitGeometry
         body.Add("Wide", clockwise ? Side.Left : Side.Right, bits: bits);
     }
 
+    internal static IEnumerable<CircuitElement> OrderedPins(CircuitSheet sheet) =>
+        sheet.Elements.Where(p => p.Kind is "InputPin" or "OutputPin")
+            .OrderBy(p => Number(p, "Index", 0, int.MinValue, int.MaxValue))
+            .ThenBy(p => p.Position.Y).ThenBy(p => p.Position.X)
+            .ThenBy(p => p.Get("Name"), StringComparer.Ordinal);
+
     private static void DescribeSubcircuit(CircuitElement e, Layout body, HashSet<Guid> parents)
     {
         body.Width = 3;
@@ -251,11 +257,7 @@ public static class CircuitGeometry
         var child = e.Document.FindSheet(e.DefinitionId);
         if (child is null) return;
         var elements = child.Elements;
-        var pins = elements.Where(p => p.Kind is "InputPin" or "OutputPin")
-            .OrderBy(p => Number(p, "Index", 0, int.MinValue, int.MaxValue))
-            .ThenBy(p => p.Position.Y).ThenBy(p => p.Position.X)
-            .ThenBy(p => p.Get("Name"), StringComparer.Ordinal);
-        foreach (var pin in pins)
+        foreach (var pin in OrderedPins(child))
             body.Add(pin.Get("Name", pin.Label), PinSide(pin, Side.Left), pin.Kind == "OutputPin",
                 Number(pin, "BitWidth", 1, 1, 32), pin.DefinitionId);
         int minWidth = 1 + Math.Max(body.Ports.Count(p => p.Side == Side.Top), body.Ports.Count(p => p.Side == Side.Bottom));

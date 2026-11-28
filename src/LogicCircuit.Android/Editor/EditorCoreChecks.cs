@@ -11,11 +11,11 @@ using LogicCircuit.MobilePilot;
 namespace LogicCircuit.AndroidPilot;
 
 [Activity(
-    Label = "LogicCircuit · 内核验证",
+    Label = "LogicCircuit · Core Checks",
     MainLauncher = false,
     Exported = false,
     Theme = "@android:style/Theme.Material.NoActionBar")]
-public sealed class CoreChecksActivity : Activity
+public sealed class CoreChecksActivity : EnglishActivity
 {
     private readonly HalfAdderSession session = new();
     private ToggleButton inputA = null!;
@@ -33,10 +33,10 @@ public sealed class CoreChecksActivity : Activity
         scroll.AddView(body);
         SetContentView(scroll);
 
-        AddText(body, "LogicCircuit · 内核验证", 24);
+        AddText(body, "LogicCircuit · Core Checks", 24);
         AddText(body,
-            "切换输入可验证提取自桌面版的 C# 门级引擎。\n" +
-            "返回工作台可编辑和保存电路。", 16);
+            "Toggle inputs A and B to test the desktop logic engine.\n" +
+            "Return to the workspace to edit and save circuits.", 16);
 
         var inputs = new LinearLayout(this) { Orientation = Orientation.Horizontal };
         inputA = MakeInput("A", savedInstanceState?.GetBoolean("input-a") ?? false);
@@ -52,11 +52,11 @@ public sealed class CoreChecksActivity : Activity
         inputA.CheckedChange += (_, _) => EvaluateInputs();
         inputB.CheckedChange += (_, _) => EvaluateInputs();
 
-        AddText(body, "和 S = A XOR B\n进位 C = A AND B\n数值 C S 表示 A + B。", 17);
-        var run = new Button(this) { Text = "重新运行内核检查" };
+        AddText(body, "Sum S = A XOR B\nCarry C = A AND B\nTogether, the bits C S give the binary sum A + B.", 17);
+        var run = new Button(this) { Text = "Run Core Checks Again" };
         body.AddView(run, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Dp(56)));
 #if DEBUG
-        var desktop = new Button(this) { Text = "验证桌面工作台（独立窗口）" };
+        var desktop = new Button(this) { Text = "Check Workspace in a Separate Window" };
         body.AddView(desktop);
         var desktopResult = AddText(body, "", 14);
         desktopResult.SetTextIsSelectable(true);
@@ -67,11 +67,11 @@ public sealed class CoreChecksActivity : Activity
             finally { desktop.Enabled = true; }
         };
 #endif
-        checks = AddText(body, "检查尚未执行。", 14);
+        checks = AddText(body, "Checks have not run yet.", 14);
         checks.SetTextIsSelectable(true);
         run.Click += async (_, _) => await RunChecksAsync(run);
 
-        AddText(body, "这是非官方的源码移植验证工程。原作者：LogicCircuit.org。\n上游提交：aec3418d", 12);
+        AddText(body, "Unofficial port of LogicCircuit. Original project by LogicCircuit.org.\nDesktop source revision aec3418d.", 12);
         EvaluateInputs();
         _ = RunChecksAsync(run);
     }
@@ -88,7 +88,7 @@ public sealed class CoreChecksActivity : Activity
         TextOn = $"{label} = 1",
         TextOff = $"{label} = 0",
         Checked = value,
-        ContentDescription = $"切换输入 {label}"
+        ContentDescription = $"Toggle input {label}"
     };
 
     private void EvaluateInputs()
@@ -96,11 +96,11 @@ public sealed class CoreChecksActivity : Activity
         try
         {
             var result = session.SetInputs(inputA.Checked, inputB.Checked);
-            output.Text = $"和 S = {(result.Sum ? 1 : 0)}\n进位 C = {(result.Carry ? 1 : 0)}";
+            output.Text = $"Sum S = {(result.Sum ? 1 : 0)}\nCarry C = {(result.Carry ? 1 : 0)}";
         }
         catch (Exception exception)
         {
-            output.Text = $"计算失败：{exception.Message}";
+            output.Text = $"Calculation failed: {exception.Message}";
         }
     }
 
@@ -108,10 +108,17 @@ public sealed class CoreChecksActivity : Activity
     {
         if (!run.Enabled) return;
         run.Enabled = false;
-        checks.Text = "正在运行内核检查…";
+        checks.Text = "Running core checks…";
         try
         {
-            var results = await Task.Run(CoreChecks.Run);
+            var language = Resources?.Configuration?.Locales?.Get(0)?.Language;
+            var cancel = GetString(global::Android.Resource.String.Cancel);
+            var results = new List<CoreCheckResult>
+            {
+                new("English Android resources", language == "en" && cancel == "Cancel",
+                    $"Activity language = {language}, native Cancel label = {cancel}")
+            };
+            results.AddRange(await Task.Run(CoreChecks.Run));
             if (IsFinishing || IsDestroyed) return;
             int passed = results.Count(result => result.Passed);
             var report = new StringBuilder();
@@ -119,23 +126,23 @@ public sealed class CoreChecksActivity : Activity
             int suitesPassed = 0;
             foreach (var suite in RegressionSuites.All)
             {
-                checks.Text = report + "正在运行：" + suite.ChineseName;
+                checks.Text = report + "Running: " + suite.Name;
                 var error = await Task.Run(() =>
                 {
                     try { suite.Run(); return (string?)null; }
                     catch (Exception ex) { return ex.GetBaseException().Message; }
                 });
                 if (IsFinishing || IsDestroyed) return;
-                if (error == null) { suitesPassed++; report.AppendLine("PASS · " + suite.ChineseName); }
-                else report.AppendLine("FAIL · " + suite.ChineseName + " · " + error);
+                if (error == null) { suitesPassed++; report.AppendLine("PASS · " + suite.Name); }
+                else report.AppendLine("FAIL · " + suite.Name + " · " + error);
             }
-            report.Insert(0, $"完整回归：{suitesPassed}/{RegressionSuites.All.Length} 通过\n");
+            report.Insert(0, $"Regression suites: {suitesPassed}/{RegressionSuites.All.Length} passed\n");
             report.AppendLine();
-            checks.Text = report + "正在验证 Android 文件往返…";
+            checks.Text = report + "Checking Android document save and reopen…";
             report.AppendLine(await Task.Run(() => EditorDocumentChecks.Run(ContentResolver!)));
             if (IsFinishing || IsDestroyed) return;
 
-            checks.Text = report + "正在验证触屏与原生视图…";
+            checks.Text = report + "Checking touch gestures and native views…";
             await Task.Yield();
             if (IsFinishing || IsDestroyed) return;
             report.AppendLine(CircuitCanvas.RunGestureChecks(this));
@@ -143,21 +150,21 @@ public sealed class CoreChecksActivity : Activity
             try
             {
                 RichNoteSpans.Verify(this);
-                report.AppendLine("PASS · 富文本选区样式、段落及嵌入图片往返");
+                report.AppendLine("PASS · Rich text round-trip for styles, paragraphs, and embedded images");
             }
             catch (Exception ex)
             {
-                report.AppendLine("FAIL · 富文本选区样式、段落及嵌入图片往返 · " + ex.Message);
+                report.AppendLine("FAIL · Rich text round-trip for styles, paragraphs, and embedded images · " + ex.Message);
             }
             report.AppendLine();
 #endif
             report.Append(string.Join("\n\n", results.Select(result =>
                 $"{(result.Passed ? "PASS" : "FAIL")} · {result.Name}\n{result.Detail}")));
-            checks.Text = $"本次检查：{passed}/{results.Count} 通过\n\n" + report;
+            checks.Text = $"Core checks: {passed}/{results.Count} passed\n\n" + report;
         }
         catch (Exception ex)
         {
-            if (!IsFinishing && !IsDestroyed) checks.Text = "检查未完成：" + ex.Message;
+            if (!IsFinishing && !IsDestroyed) checks.Text = "Checks stopped before completion: " + ex.Message;
         }
         finally
         {

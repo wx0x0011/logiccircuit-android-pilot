@@ -24,7 +24,7 @@ internal static class DesktopWorkspaceChecks
 
     internal static async Task<string> Start(Activity caller)
     {
-        if (pending != null) return "验证正在进行。";
+        if (pending != null) return "Workspace checks are already running.";
         var run = pending = new Run();
         try
         {
@@ -52,7 +52,7 @@ public sealed partial class MainActivity
             if (desktopTestFiles != null) return desktopTestFiles;
             if (DesktopWorkspaceChecks.Match(Intent) is not { } run) return base.FilesDir;
             var dir = new Java.IO.File(CacheDir, "desktop-check-" + run.Token);
-            if (!dir.Mkdirs() && !dir.IsDirectory) throw new IOException("无法创建独立验证目录。");
+            if (!dir.Mkdirs() && !dir.IsDirectory) throw new IOException("Could not create the private directory for workspace checks.");
             return desktopTestFiles = dir;
         }
     }
@@ -75,86 +75,72 @@ public sealed partial class MainActivity
         {
             try { await exercise(); report.Add("PASS  " + label); }
             catch (Exception ex) { report.Add("FAIL  " + label + " — " + ex.Message); }
-            finally { desktopPopup?.Dismiss(); selectionSettingsDialog?.Dismiss(); desktopOptionsDialog?.Dismiss(); }
+            finally { CloseDesktopMenu(); desktopPopup?.Dismiss(); selectionSettingsDialog?.Dismiss(); desktopOptionsDialog?.Dismiss(); }
         }
 
         try
         {
             RequireDesktop(desktopTestFiles != null && desktopTestFiles.Parent == CacheDir?.AbsolutePath,
-                "验证草稿没有正确隔离");
-            await Check("全新空白工作区与初始化状态", () =>
+                "The test draft is outside its private directory.");
+            await Check("Initial state of a new workspace", () =>
             {
-                RequireDesktop(document.Name == "Circuit Project" && Sheet.Name == "Main" && Sheet.Elements.Count == 0, "预期空白 Circuit Project / Main");
+                RequireDesktop(document.Name == "Circuit Project" && Sheet.Name == "Main" && Sheet.Elements.Count == 0, "Expected an empty Main circuit in Circuit Project.");
                 RequireDesktop(sheetCaption.Text == Sheet.Name && status.Text == "Ready." && !DesktopControl("Simulation power").Selected,
-                    "活动图纸或状态栏错误");
+                    "The active circuit or initial status is incorrect.");
                 return Task.CompletedTask;
             });
-            await Check("顶部单行菜单与画布高度", async () =>
+            await Check("Single-row menu bar and usable canvas height", async () =>
             {
                 await WaitForRuntimeLayout(workspace);
                 CheckCompactWorkspaceGeometry();
                 var help=DesktopControl("Help");
                 RevealDesktopControl(help);
                 using var visible=new Rect();
-                RequireDesktop(help.GetGlobalVisibleRect(visible) && visible.Width()>=help.Width-1,"横向滚动不能完整显示 Help 菜单");
+                RequireDesktop(help.GetGlobalVisibleRect(visible) && visible.Width()>=help.Width-1,"Scrolling horizontally did not bring the full Help menu into view.");
                 RevealDesktopControl(DesktopControl("File"));
             });
-            await Check("五个菜单及可达命令", () =>
-            {
-                foreach (var (heading, expected) in new (string, string[])[] {
-                    ("File", ["New","Open","Save As…","Import…","Examples"]),
-                    ("Edit", ["Undo","Redo","Select","Wire Tool"]),
-                    ("Circuit", ["Project","Logical Circuit","Switch Power"]),
-                    ("Tools", ["Project Report","Oscilloscope","IronPython Console","Zoom to Fit"]),
-                    ("Help", ["View Help","About"])
-                })
-                {
-                    var menu = OpenDesktopCheckMenu(heading);
-                    foreach (var title in expected) RequireDesktop(MenuItems(menu).Any(i => i.TitleFormatted?.ToString() == title), heading + " / " + title);
-                    desktopPopup!.Dismiss();
-                }
-                return Task.CompletedTask;
-            });
-            await Check("元件目录预设", () => { VerifyPaletteDescriptors(); return Task.CompletedTask; });
-            await Check("项目面板、元件分组及滚动", async () =>
+            await Check("Five desktop menus, Circuit icons, and keyboard shortcuts", CheckDesktopMenuViews);
+            await Check("Component palette presets", () => { VerifyPaletteDescriptors(); return Task.CompletedTask; });
+            await Check("Project panel, component groups, and scrolling", async () =>
             {
                 await ToggleTestSidebar("Project",true);
                 await ToggleTestSidebar("Project",false);
                 var header = DesktopControl("Input - Output");
                 header.PerformClick();
-                RequireDesktop(!header.Selected, "分组仍然展开");
+                RequireDesktop(!header.Selected, "The component group remained expanded.");
                 header.PerformClick();
-                RequireDesktop(header.Selected && DesktopControl("Sheet Main").IsShown, "图纸或元件分组不可用");
+                RequireDesktop(header.Selected && DesktopControl("Sheet Main").IsShown, "The circuit or component group is unavailable.");
                 var scroll = (ScrollView)DesktopControl("Component palette");
                 scroll.ScrollTo(0, 0);
                 var and = DesktopControl("Place AND");
                 RevealDesktopControl(and);
                 await Task.Delay(100);
-                RequireDesktop(and.GetGlobalVisibleRect(new Rect()) && scroll.ScrollY > 0, "未能滚动至 AND 元件");
+                RequireDesktop(and.GetGlobalVisibleRect(new Rect()) && scroll.ScrollY > 0, "The component palette did not scroll to the AND gate.");
                 scroll.ScrollTo(0, 0);
             });
             Guid buttonId = Guid.Empty;
-            await Check("点击放置并沿用按钮属性", async () =>
+            await Check("Tap to place a button with its selected properties", async () =>
             {
                 var check = (CheckBox)DesktopControl("Button Toggle");
                 RevealDesktopControl(check);
                 check.PerformClick();
                 var row = DesktopControl("Place Button");
                 row.PerformClick();
-                RequireDesktop(check.Checked && tool == CanvasTool.Place && status.Text == "Place Button", "放置工具或按钮属性错误");
+                RequireDesktop(check.Checked && tool == CanvasTool.Place && status.Text == "Place Button", "The placement tool or button properties are incorrect.");
+                await CheckMenuDismissOnCanvas();
                 var x = canvas.Width * .30f; var y = canvas.Height * .32f;
                 var target = canvas.PaletteGridPoint(x,y);
                 TapDesktopView(canvas,x,y);
                 await Task.Delay(70);
                 var element = Sheet.Elements.Single();
                 RequireDesktop(element.Kind == "Button" && element.Position == target && bool.TryParse(element.Get("IsToggle"), out var toggle) && toggle,
-                    "点击放置的按钮位置或自锁属性错误");
-                RequireDesktop(sheetCaption.Text==Sheet.Name+" *","图纸标题未显示未保存标记");
+                    "The button was placed at the wrong point or lost its toggle setting.");
+                RequireDesktop(sheetCaption.Text==Sheet.Name+" *","The circuit heading did not mark the project as modified.");
                 buttonId = element.Id;
             });
-            await Check("原生拖放常量及菜单撤销", async () =>
+            await Check("Drag a constant from the palette and undo from the Edit menu", async () =>
             {
-                RequireDesktop(buttonId != Guid.Empty, "需要先成功放置按钮");
+                RequireDesktop(buttonId != Guid.Empty, "The previous check must place a button first.");
                 var row = DesktopControl("Place Constant");
                 RevealDesktopControl(row);
                 await Task.Delay(160);
@@ -162,34 +148,32 @@ public sealed partial class MainActivity
                 row.GetLocationOnScreen(source); canvas.GetLocationOnScreen(target);
                 float x = canvas.Width * .70f, y = canvas.Height * .58f;
                 var point = canvas.PaletteGridPoint(x,y);
-                RequireDesktop(HasWindowFocus && row.GetGlobalVisibleRect(new Rect()), "拖动源或目标未就绪");
+                RequireDesktop(HasWindowFocus && row.GetGlobalVisibleRect(new Rect()), "The drag source or destination is not ready.");
                 await DragDesktopPointer(source[0] + Dp(18), source[1] + row.Height/2f, target[0]+x,target[1]+y);
                 await Task.Delay(180);
-                RequireDesktop(Sheet.Elements.Count == 2 && Sheet.Elements.Any(e => e.Kind == "Constant" && e.Position == point), "原生拖放没有在目标网格生成常量");
-                var menu = OpenDesktopCheckMenu("Edit");
-                var item = MenuItems(menu).Single(i => i.TitleFormatted?.ToString() == "Undo");
-                RequireDesktop(item.IsEnabled && menu.PerformIdentifierAction(item.ItemId, 0), "撤销命令不可用");
-                RequireDesktop(Sheet.Elements.Count == 1 && Sheet.Elements.Single().Id == buttonId, "撤销没有恢复拖动前的状态");
+                RequireDesktop(Sheet.Elements.Count == 2 && Sheet.Elements.Any(e => e.Kind == "Constant" && e.Position == point), "Dragging the constant did not place it at the target grid point.");
+                await ChooseDesktopCommand("Edit","Undo");
+                RequireDesktop(Sheet.Elements.Count == 1 && Sheet.Elements.Single().Id == buttonId, "Undo did not restore the state before the drag.");
             });
-            await Check("缩放滑杆、百分比及双向同步", () =>
+            await Check("Zoom slider and percentage stay in sync with the canvas", () =>
             {
                 var slider = (SeekBar)DesktopControl("Zoom");
                 TapDesktopView(slider, slider.Width * .78f, slider.Height/2f);
                 var percent = (int)Math.Round(canvas.ZoomPercent);
-                RequireDesktop(percent > 100 && zoomValue.Text == percent + "%" && slider.Progress == percent - 10, "滑杆与画布不同步");
+                RequireDesktop(percent > 100 && zoomValue.Text == percent + "%" && slider.Progress == percent - 10, "The zoom slider and canvas are out of sync.");
                 canvas.SetZoomPercent(82);
-                RequireDesktop(slider.Progress == 72 && zoomValue.Text == "82%", "画布缩放未更新状态栏");
+                RequireDesktop(slider.Progress == 72 && zoomValue.Text == "82%", "Changing the canvas zoom did not update the status bar.");
                 DesktopControl("Reset zoom to 100%").PerformClick();
-                RequireDesktop(zoomValue.Text == "100%" && slider.Progress == 90, "重置缩放失效");
+                RequireDesktop(zoomValue.Text == "100%" && slider.Progress == 90, "Resetting the zoom did not restore 100%.");
                 return Task.CompletedTask;
             });
-            await Check("窄屏与宽屏项目面板响应", () =>
+            await Check("Project panel sizing in narrow and wide windows", () =>
             {
                 CheckDesktopWidths(); return Task.CompletedTask;
             });
-            await Check("长按设置、混合选区删除与撤销", CheckSelectionActions);
-            await Check("从自由线端续接、保留分支与撤销", CheckWireContinuation);
-            await Check("运行中横竖屏、侧栏、实例导航与状态保留", CheckRunNavigation);
+            await Check("Long-press settings, deleting a mixed selection, and undo", CheckSelectionActions);
+            await Check("Extending a free wire endpoint, preserving branches, and undo", CheckWireContinuation);
+            await Check("Screen rotation, sidebar toggling, and instance state during simulation", CheckRunNavigation);
         }
         catch (Exception ex) { report.Add("FAIL  " + ex.Message); }
         finally
@@ -211,21 +195,8 @@ public sealed partial class MainActivity
 
     private static View DesktopControl(View root,string description)
     {
-        static IEnumerable<View> Walk(View child)
-        {
-            yield return child;
-            if (child is not ViewGroup group) yield break;
-            for (int i=0; i<group.ChildCount; i++)
-                foreach (var item in Walk(group.GetChildAt(i)!)) yield return item;
-        }
-        return Walk(root).FirstOrDefault(v => v.IsShown && v.ContentDescription == description)
-            ?? throw new InvalidOperationException("控件不可用：" + description);
-    }
-
-    private IMenu OpenDesktopCheckMenu(string heading)
-    {
-        RequireDesktop(DesktopControl(heading).PerformClick(), "未能打开 " + heading);
-        return desktopPopup?.Menu ?? throw new InvalidOperationException("未显示 " + heading);
+        return WalkDesktopViews(root).FirstOrDefault(v => v.IsShown && v.ContentDescription == description)
+            ?? throw new InvalidOperationException("Control unavailable: " + description);
     }
 
     private static IEnumerable<IMenuItem> MenuItems(IMenu menu)
@@ -246,7 +217,7 @@ public sealed partial class MainActivity
         {
             using var ev = MotionEvent.Obtain(down,SystemClock.UptimeMillis(),action,x,y,0)!;
             ev.SetSource(InputSourceType.Touchscreen);
-            RequireDesktop(view.DispatchTouchEvent(ev), "控件未接收点击");
+            RequireDesktop(view.DispatchTouchEvent(ev), "The control did not receive the tap.");
         }
     }
 
@@ -259,7 +230,7 @@ public sealed partial class MainActivity
         {
             using var ev = MotionEvent.Obtain(down,SystemClock.UptimeMillis(),action,x,y,0)!;
             ev.SetSource(InputSourceType.Touchscreen);
-            RequireDesktop(desktopCheckFocused, "验证窗口已离开前台");
+            RequireDesktop(desktopCheckFocused, "The workspace under test is no longer in the foreground.");
             instrumentation.SendPointerSync(ev);
         }
         Send(MotionEventActions.Down,sx,sy);
@@ -285,17 +256,17 @@ public sealed partial class MainActivity
     {
         var body=(ViewGroup)workspace.Parent!;
         var menu=body.GetChildAt(0) as HorizontalScrollView;
-        RequireDesktop(menu?.Tag?.ToString()=="desktop-menu-bar","菜单不是工作台的第一行");
+        RequireDesktop(menu?.Tag?.ToString()=="desktop-menu-bar","The menu bar is not the first row of the workspace.");
         var headings=menu!.GetChildAt(0) as LinearLayout;
         string[] expected={"File","Edit","Circuit","Tools","Help"};
         RequireDesktop(headings?.Orientation==global::Android.Widget.Orientation.Horizontal && Enumerable.Range(0,headings.ChildCount)
-            .Select(i=>headings.GetChildAt(i)!.ContentDescription).SequenceEqual(expected),"顶行应只包含五个菜单");
+            .Select(i=>headings.GetChildAt(i)!.ContentDescription).SequenceEqual(expected),"The top row must contain exactly the five desktop menus.");
         var footer=(View)power.Parent!;
         int usable=body.Height-body.PaddingTop-body.PaddingBottom;
         int oldWorkspace=usable-Dp(48)-Dp(42)-footer.Height;
         RequireDesktop(menu.Top==body.PaddingTop && menu.Height==Dp(42) && workspace.Top==menu.Bottom &&
             workspace.Bottom==footer.Top && footer.Bottom==body.Height-body.PaddingBottom &&
-            workspace.Height-oldWorkspace==Dp(48),"菜单与工作区之间保留了空白，或未回收 48dp 标题高度");
+            workspace.Height-oldWorkspace==Dp(48),"The menu bar leaves a gap above the workspace or fails to reclaim the 48 dp title bar.");
         using var visible=new Rect();
         var panel=(FrameLayout)canvas.Parent!;
         var drawing=(FrameLayout)panel.Parent!;
@@ -305,7 +276,7 @@ public sealed partial class MainActivity
         int canvasHeight=panelHeight-panel.PaddingTop-panel.PaddingBottom;
         RequireDesktop(canvasHeight>0 && drawing.Height==drawingHeight && panel.Height==panelHeight &&
             canvas.Height==canvasHeight && canvas.GetGlobalVisibleRect(visible) &&
-            visible.Height()>=canvas.Height-1,"画布未获得工作区可用的实际高度");
+            visible.Height()>=canvas.Height-1,"The canvas did not receive the available workspace height.");
     }
 
     private async Task ToggleTestSidebar(string title,bool hide)
@@ -317,7 +288,7 @@ public sealed partial class MainActivity
         using var sheetBounds=new Rect();
         RequireDesktop(caption.Text==expected && caption.GetGlobalVisibleRect(visible) && !visible.IsEmpty &&
             sheetCaption.GetGlobalVisibleRect(sheetBounds) && !sheetBounds.IsEmpty && !Rect.Intersects(visible,sheetBounds),
-            "侧栏标题或图纸标题被遮挡："+expected);
+            "The sidebar or circuit heading is obscured: "+expected);
         var labelLocation=new int[2]; var workspaceLocation=new int[2];
         caption.GetLocationInWindow(labelLocation); workspace.GetLocationInWindow(workspaceLocation);
         int width=canvas.Width, height=canvas.Height;
@@ -326,9 +297,9 @@ public sealed partial class MainActivity
         await WaitForRuntimeLayout(workspace);
         RequireDesktop(projectPanel.Visibility==(hide?ViewStates.Gone:ViewStates.Visible) &&
             (hide?canvas.Width>width:canvas.Width<width) && canvas.Height==height,
-            "点击侧栏标题后画布尺寸或侧栏状态错误");
+            "Toggling the sidebar through its heading produced the wrong sidebar state or canvas size.");
         var counterpart=(TextView)DesktopControl(title);
-        RequireDesktop(counterpart.Text==(hide?title+" ›":title),"切换后侧栏入口丢失");
+        RequireDesktop(counterpart.Text==(hide?title+" ›":title),"The sidebar toggle is missing after changing the panel state.");
         CheckCompactWorkspaceGeometry();
     }
 
@@ -346,14 +317,14 @@ public sealed partial class MainActivity
             // The width listener updates the child's LayoutParams and requests a second layout.
             workspace.Measure(w,h);
             workspace.Layout(left,top,left+px,top+height);
-            RequireDesktop(canvas.Width > 0, "画布在调整宽度后不可见");
+            RequireDesktop(canvas.Width > 0, "Resizing the workspace hid the canvas.");
             return projectPanel.Width;
         }
         try
         {
             int narrow = LayoutAt(Dp(360)), wide = LayoutAt(Dp(900));
             RequireDesktop(narrow > 0 && wide > narrow && narrow/(float)Dp(360) > wide/(float)Dp(900),
-                "工作台未按屏宽调整项目面板比例");
+                "The project panel proportions did not adapt to the window width.");
         }
         finally { LayoutAt(width); workspace.RequestLayout(); }
     }

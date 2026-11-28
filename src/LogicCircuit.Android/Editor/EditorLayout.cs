@@ -43,24 +43,31 @@ public sealed partial class MainActivity
         return button;
     }
 
-    private void Menu(string title,IReadOnlyList<(string Text,Action Click)> items)
+    private void Menu(string title,IReadOnlyList<(string Text,Action Click)> items,string? detail=null)
     {
-        new AlertDialog.Builder(this).SetTitle(title)!.SetItems(items.Select(x=>x.Text).ToArray(),(_,a)=>
+        var builder = new AlertDialog.Builder(this).SetTitle(title)!;
+        if (detail != null)
+        {
+            var caption = Label(detail, 14, Ink);
+            caption.SetPadding(Dp(24), Dp(8), Dp(24), Dp(8));
+            builder.SetView(caption);
+        }
+        builder.SetItems(items.Select(x=>x.Text).ToArray(),(_,a)=>
         {
             if (a.Which >= 0 && a.Which < items.Count) items[a.Which].Click();
-        })!.SetNegativeButton("关闭",(_,_)=>{})!.Show();
+        })!.SetNegativeButton("Close",(_,_)=>{})!.Show();
     }
 
     private void SheetMenu()
     {
         var items = document.Sheets.Select(sheet => ((sheet.Id==Sheet.Id?"●  ":"")+sheet.Name,(Action)(()=>SelectSheet(sheet)))).ToList();
         if(simulation == null) {
-            items.Add(("＋ 新建电路图",()=>NameDialog("新建电路图","",n=>Edit(()=>{document.ActiveSheet=document.AddSheet(n);canvas.SelectedId=null;}))));
-            items.Add(("重命名当前图…",()=>NameDialog("重命名电路图",Sheet.Name,n=>Edit(()=>document.RenameSheet(Sheet.Id,n)))));
-            items.Add(("当前图属性…",SheetProperties));
-            if(document.Sheets.Count>1) items.Add(("删除当前图…",()=>ConfirmDeletion("删除「"+Sheet.Name+"」？",()=>Edit(()=>document.DeleteSheet(Sheet.Id)))));
+            items.Add(("New Logical Circuit…",()=>NameDialog("New Logical Circuit","",n=>Edit(()=>{document.ActiveSheet=document.AddSheet(n);canvas.SelectedId=null;}))));
+            items.Add(("Rename Current Circuit…",()=>NameDialog("Rename Logical Circuit",Sheet.Name,n=>Edit(()=>document.RenameSheet(Sheet.Id,n)))));
+            items.Add(("Current Logical Circuit Properties…",SheetProperties));
+            if(document.Sheets.Count>1) items.Add(("Delete Current Circuit…",()=>ConfirmDeletion($"Delete “{Sheet.Name}”?",()=>Edit(()=>document.DeleteSheet(Sheet.Id)))));
         }
-        Menu("电路图",items);
+        Menu("Logical Circuits",items);
     }
 
     private void NameDialog(string title,string value,Action<string> done)
@@ -68,15 +75,15 @@ public sealed partial class MainActivity
         var edit=new EditText(this){Text=value}; edit.SetSingleLine(true);
         edit.SelectAll();
         var box=new LinearLayout(this); box.SetPadding(Dp(20),Dp(8),Dp(20),0);box.AddView(edit,new LinearLayout.LayoutParams(-1,-2));
-        var dialog=new AlertDialog.Builder(this).SetTitle(title)!.SetView(box)!.SetNegativeButton("取消",(_,_)=>{})!.SetPositiveButton("确定",(_,_)=>{})!.Create()!;
+        var dialog=new AlertDialog.Builder(this).SetTitle(title)!.SetView(box)!.SetNegativeButton("Cancel",(_,_)=>{})!.SetPositiveButton("OK",(_,_)=>{})!.Create()!;
         dialog.Show();
         dialog.GetButton((int)DialogButtonType.Positive)!.Click+=(_,_)=> {
             string s=(edit.Text??"").Trim();
-            if(s.Length==0) {edit.Error="请输入名称";return;}
+            if(s.Length==0) {edit.Error="Enter a name.";return;}
             dialog.Dismiss(); done(s);
         };
     }
 
     private void ConfirmDeletion(string title,Action yes) =>
-        new AlertDialog.Builder(this).SetTitle(title)!.SetNegativeButton("取消",(_,_)=>{})!.SetPositiveButton("删除",(_,_)=>yes())!.Show();
+        new AlertDialog.Builder(this).SetTitle(title)!.SetNegativeButton("Cancel",(_,_)=>{})!.SetPositiveButton("Delete",(_,_)=>yes())!.Show();
 }

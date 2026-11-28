@@ -13,10 +13,10 @@ using Path = System.IO.Path;
 
 namespace LogicCircuit.AndroidPilot;
 
-[Activity(Label = "IronPython 3", Exported = false, Process = ":python",
+[Activity(Label = "IronPython Console", Exported = false, Process = ":python",
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.KeyboardHidden,
     Theme = "@android:style/Theme.Material.Light")]
-public sealed class ScriptConsoleActivity : Activity {
+public sealed class ScriptConsoleActivity : EnglishActivity {
     private const int OpenRequest=72, SaveRequest=73, ExportRequest=74, OutputLimit=32000;
     private const string InitialScript = "print(project.Name)\nprint(list(project.SheetNames))\nif tester is not None:\n    print(list(tester.InputNames), list(tester.OutputNames))\n    print(tester.Evaluate())";
     private readonly StringBuilder pending = new();
@@ -56,7 +56,6 @@ public sealed class ScriptConsoleActivity : Activity {
         System.Environment.CurrentDirectory=outputDirectory;
         exportFile=state?.GetString("exportFile");
         ui=new Handler(Looper.MainLooper!);
-        Title="IronPython 3.4.2";
         var layout=new LinearLayout(this){Orientation=Orientation.Vertical};
         int pad=(int)(10*Resources!.DisplayMetrics!.Density);
         layout.SetPadding(pad,pad,pad,pad);
@@ -68,18 +67,18 @@ public sealed class ScriptConsoleActivity : Activity {
             b.Click+=(_,_)=>action();
             bar.AddView(b,new LinearLayout.LayoutParams(0,-2,1)); return b;
         }
-        run=AddButton("运行",Execute);
-        stop=AddButton("停止",EndSession);stop.Enabled=false;
-        AddButton("打开",()=>ChooseFile(false));
-        AddButton("另存",()=>ChooseFile(true));
+        run=AddButton("Run",Execute);
+        stop=AddButton("Stop",EndSession);stop.Enabled=false;
+        AddButton("Open",()=>ChooseFile(false));
+        AddButton("Save As",()=>ChooseFile(true));
         source=new EditText(this){Gravity=GravityFlags.Top|GravityFlags.Start,
             InputType=InputTypes.ClassText|InputTypes.TextFlagMultiLine|InputTypes.TextFlagNoSuggestions,
-            Typeface=Typeface.Monospace, TextSize=15, Hint="Python 脚本"};
+            Typeface=Typeface.Monospace, TextSize=15, Hint="Python script"};
         source.SetHorizontallyScrolling(true);
         source.Text=File.Exists(snapshot+".py") ? File.ReadAllText(snapshot+".py") : InitialScript;
         layout.AddView(source,new LinearLayout.LayoutParams(-1,0,1));
         outputScroll=new ScrollView(this);
-        output=new TextView(this){TextSize=14,Typeface=Typeface.Monospace,Text="输出\n"};
+        output=new TextView(this){TextSize=14,Typeface=Typeface.Monospace,Text="Output\n"};
         output.SetTextIsSelectable(true);
         outputScroll.AddView(output);
         layout.AddView(outputScroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -106,7 +105,7 @@ public sealed class ScriptConsoleActivity : Activity {
                 ui.Post(()=>{
                     if(closing) return;
                     running=false;run.Enabled=true;stop.Enabled=false;
-                    Append("完成\n");
+                    Append("Finished\n");
                 });
             }
         });
@@ -150,9 +149,9 @@ public sealed class ScriptConsoleActivity : Activity {
             if(closing||IsFinishing) {reply.TrySetResult(null);return;}
             var line=new EditText(this);
             line.SetSingleLine(true);
-            var dialog=new AlertDialog.Builder(this)!.SetTitle("Python 标准输入")!.SetView(line)!
-                .SetPositiveButton("输入",(_,_)=>reply.TrySetResult(line.Text??""))!
-                .SetNegativeButton("结束输入",(_,_)=>reply.TrySetResult(null))!.Create()!;
+            var dialog=new AlertDialog.Builder(this)!.SetTitle("Script Input")!.SetView(line)!
+                .SetPositiveButton("Submit",(_,_)=>reply.TrySetResult(line.Text??""))!
+                .SetNegativeButton("End Input",(_,_)=>reply.TrySetResult(null))!.Create()!;
             dialog.CancelEvent+=(_,_)=>reply.TrySetResult(null);
             dialog.Show();
         });
@@ -160,8 +159,8 @@ public sealed class ScriptConsoleActivity : Activity {
     }
 
     public override bool OnCreateOptionsMenu(IMenu? menu) {
-        menu?.Add(0,1,0,"导出脚本生成的文件");
-        menu?.Add(0,2,1,"清空输出");
+        menu?.Add(0,1,0,"Export Output File...");
+        menu?.Add(0,2,1,"Clear Output");
         return true;
     }
 
@@ -169,8 +168,8 @@ public sealed class ScriptConsoleActivity : Activity {
         if(item.ItemId==2) {lock(pending) pending.Clear();output.Text="";return true;}
         if(item.ItemId!=1) return base.OnOptionsItemSelected(item);
         string[] files=Directory.GetFiles(outputDirectory).OrderBy(Path.GetFileName).ToArray();
-        if(files.Length==0) {Append("当前目录还没有脚本生成的文件。\n");return true;}
-        new AlertDialog.Builder(this)!.SetTitle("导出脚本生成的文件")!
+        if(files.Length==0) {Append("There are no script output files to export.\n");return true;}
+        new AlertDialog.Builder(this)!.SetTitle("Export Output File")!
             .SetItems(files.Select(f=>Path.GetFileName(f)!).ToArray(),(_,e)=>{
                 exportFile=files[e.Which];
                 using var intent=new Intent(Intent.ActionCreateDocument);
@@ -200,21 +199,21 @@ public sealed class ScriptConsoleActivity : Activity {
         if(result!=Result.Ok||data?.Data==null) return;
         try {
             if(request==OpenRequest) {
-                using var stream=ContentResolver!.OpenInputStream(data.Data)??throw new IOException("文件无法读取。");
+                using var stream=ContentResolver!.OpenInputStream(data.Data)??throw new IOException("Could not read the selected file.");
                 using var reader=new StreamReader(stream,Encoding.UTF8,true);
                 var buffer=new char[4096];var script=new StringBuilder();
                 int count;
                 while((count=await reader.ReadAsync(buffer.AsMemory()))>0) {
-                    if(script.Length+count>1024*1024) throw new IOException("脚本超过 1 Mi 个字符。");
+                    if(script.Length+count>1024*1024) throw new IOException("Scripts can contain up to 1,048,576 characters.");
                     script.Append(buffer,0,count);
                 }
                 source.Text=script.ToString();
             } else if(request==SaveRequest) {
-                using var stream=ContentResolver!.OpenOutputStream(data.Data,"wt")??throw new IOException("文件无法写入。");
+                using var stream=ContentResolver!.OpenOutputStream(data.Data,"wt")??throw new IOException("Could not write to the selected file.");
                 using var writer=new StreamWriter(stream,new UTF8Encoding(false)); await writer.WriteAsync(source.Text);
             } else if(request==ExportRequest && exportFile!=null) {
                 using var original=File.OpenRead(exportFile);
-                using var stream=ContentResolver!.OpenOutputStream(data.Data,"wt")??throw new IOException("文件无法写入。");
+                using var stream=ContentResolver!.OpenOutputStream(data.Data,"wt")??throw new IOException("Could not write to the selected file.");
                 await original.CopyToAsync(stream);
                 exportFile=null;
             }

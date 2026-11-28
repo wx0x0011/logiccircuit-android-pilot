@@ -33,7 +33,7 @@ public sealed partial class MainActivity
             }
             File.Move(path+".new",path,true);
         }
-        catch(Exception ex) { Notify("草稿未能保存："+ex.Message); }
+        catch(Exception ex) { Notify("Could not save the draft. "+ex.Message); }
     }
 
     private bool RestoreDraft()
@@ -43,7 +43,7 @@ public sealed partial class MainActivity
         {
             using var input=File.OpenRead(DraftPath);
             using var reader=new BinaryReader(input,Encoding.UTF8);
-            if (reader.ReadString()!="LogicCircuit Android draft 1") throw new InvalidDataException("草稿版本无法识别。");
+            if (reader.ReadString()!="LogicCircuit Android draft 1") throw new InvalidDataException("Unrecognized draft format.");
             string uri=reader.ReadString();
             bool dirty=reader.ReadBoolean();
             string sheetId=reader.ReadString();
@@ -67,10 +67,10 @@ public sealed partial class MainActivity
         if(simulation!=null){StopSimulation();RefreshScene();}
         if(changed)
         {
-            new AlertDialog.Builder(this).SetTitle("当前项目有未保存的更改")!
-                .SetPositiveButton("保存并继续",(_,_)=>{pending=action;Save(false);})!
-                .SetNeutralButton("放弃并继续",(_,_)=>ContinueReplace(action))!
-                .SetNegativeButton("取消",(_,_)=>{})!.Show();
+            new AlertDialog.Builder(this).SetTitle("Save changes to the current project?")!
+                .SetPositiveButton("Save",(_,_)=>{pending=action;Save(false);})!
+                .SetNeutralButton("Discard",(_,_)=>ContinueReplace(action))!
+                .SetNegativeButton("Cancel",(_,_)=>{})!.Show();
         }
         else ContinueReplace(action);
     }
@@ -100,15 +100,15 @@ public sealed partial class MainActivity
         else if(action=="example") Replace(HalfAdder(),null);
         else if(action is "digital-clock" or "integer-calculator") {
             try { using var stream=Assets!.Open("Examples/"+action+".CircuitProject"); Replace(CircuitDocument.Load(stream),null); }
-            catch(Exception ex) { Message("无法打开示例",ex.Message); }
+            catch(Exception ex) { Message("Could not open example",ex.Message); }
         }
-        else NameDialog("新建项目","无标题",name=>Replace(CircuitDocument.New(name),null));
+        else NameDialog("New Project","Circuit Project",name=>Replace(CircuitDocument.New(name),null));
     }
 
     private void LaunchPicker(Intent intent,int request)
     {
         try { StartActivityForResult(intent,request); }
-        catch(Exception ex){pending=null;Message("无法打开系统文件选择器",ex.Message);}
+        catch(Exception ex){pending=null;Message("Could not open file picker",ex.Message);}
     }
 
     private void Save(bool asNew)
@@ -171,9 +171,9 @@ public sealed partial class MainActivity
             if(IsDestroyed)return;
             Replace(opened,uri.ToString());
             RememberRecent(uri.ToString()!);
-            Notify("已打开 "+document.Name);
+            Notify("Opened "+document.Name);
         }
-        catch(Exception ex) {if(!IsDestroyed) Message("打开失败",ex.Message);}
+        catch(Exception ex) {if(!IsDestroyed) Message("Could not open project",ex.Message);}
         finally {if(!IsDestroyed)Busy(false);}
     }
 
@@ -196,13 +196,13 @@ public sealed partial class MainActivity
             RememberRecent(sourceUri!);
             lastSavedRevision=revision;
             RefreshControls(); SaveDraft();
-            saved=true; Notify("已保存 "+document.Name);
+            saved=true; Notify("Saved "+document.Name);
         }
         catch(Exception ex)
         {
             if(!IsDestroyed)
-                new AlertDialog.Builder(this).SetTitle("保存失败")!.SetMessage(ex.Message)!
-                    .SetPositiveButton("另存为…",(_,_)=>{pending=next;Save(true);})!.SetNegativeButton("返回编辑",(_,_)=>{})!.Show();
+                new AlertDialog.Builder(this).SetTitle("Could not save project")!.SetMessage(ex.Message)!
+                    .SetPositiveButton("Save As...",(_,_)=>{pending=next;Save(true);})!.SetNegativeButton("Back to Editor",(_,_)=>{})!.Show();
         }
         finally {if(!IsDestroyed)Busy(false);}
         if(saved && next!=null && !IsDestroyed) ContinueReplace(next);
@@ -210,9 +210,9 @@ public sealed partial class MainActivity
 
     private static CircuitDocument HalfAdder()
     {
-        var doc=CircuitDocument.New("半加器");
+        var doc=CircuitDocument.New("Half Adder");
         var s=doc.ActiveSheet;
-        doc.RenameSheet(s.Id,"半加器");
+        doc.RenameSheet(s.Id,"Half Adder");
         var a=s.Add("Button",new(1,3),"A");
         var b=s.Add("Button",new(1,13),"B");
         var xor=s.Add("Xor",new(13,3));

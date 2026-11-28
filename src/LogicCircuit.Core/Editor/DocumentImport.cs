@@ -12,7 +12,7 @@ public sealed partial class CircuitDocument {
     /// <summary>Build a new destination document containing the selected circuit and its dependency closure.</summary>
     public CircuitDocument WithImportedSheet(CircuitDocument source, Guid sheetId, out Guid importedSheetId) {
         ArgumentNullException.ThrowIfNull(source);
-        var selected = source.FindSheet(sheetId) ?? throw new ArgumentException("找不到所选电路图。",nameof(sheetId));
+        var selected = source.FindSheet(sheetId) ?? throw new ArgumentException("The selected circuit could not be found.",nameof(sheetId));
         var sheetsToCopy = new HashSet<Guid>();
         var visiting = new HashSet<Guid>();
         var records = new HashSet<XElement>();
@@ -32,7 +32,7 @@ public sealed partial class CircuitDocument {
         void Include(CircuitSheet sheet) {
             if (sheetsToCopy.Contains(sheet.Id)) return;
             if (visiting.Count >= 256 || !visiting.Add(sheet.Id))
-                throw new InvalidDataException($"电路层级过深或递归引用了 {sheet.Name}。");
+                throw new InvalidDataException($"The circuit hierarchy is too deep or contains a recursive reference to '{sheet.Name}'.");
             IncludeDefinition(sheet.Record);
             string stem = string.IsNullOrWhiteSpace(sheet.Name) ? "Circuit" : sheet.Name;
             string name = stem;
@@ -43,15 +43,15 @@ public sealed partial class CircuitDocument {
                 records.Add(symbol.Record);
                 if (symbol.Kind == "TextNote") continue;
                 if (symbol.Kind == "Unknown")
-                    throw new InvalidDataException($"无法复制 {sheet.Name} 中的未知元件 {symbol.DefinitionId}。");
+                    throw new InvalidDataException($"Cannot copy unknown component {symbol.DefinitionId} in circuit '{sheet.Name}'.");
                 if (symbol.Kind == "Subcircuit") {
                     Include(source.FindSheet(symbol.DefinitionId)!);
                 } else if (symbol.Definition is { } definition) {
                     if (definition.Name.LocalName == "Pin" && definition.Key("CircuitId") != sheet.Id)
-                        throw new InvalidDataException($"引脚 {symbol.Label} 的所属电路与其图纸不一致。");
+                        throw new InvalidDataException($"Pin '{symbol.Label}' belongs to a different circuit than the drawing that contains it.");
                     IncludeDefinition(definition);
                 } else if (Definition(symbol.DefinitionId) != null) {
-                    throw new InvalidDataException($"目标工程使用了与内置门 {symbol.Label} 冲突的元件标识。");
+                    throw new InvalidDataException($"The destination project uses the same component ID as the built-in gate '{symbol.Label}'.");
                 }
             }
             foreach (var wire in sheet.Wires) records.Add(wire.Record);
@@ -70,7 +70,7 @@ public sealed partial class CircuitDocument {
         foreach (XElement original in source.Root.Elements()) {
             if (!records.Contains(original)) {
                 if (!TableOrder.Contains(original.Name.LocalName) && sheetsToCopy.Contains(original.Key("LogicalCircuitId")))
-                    throw new InvalidDataException($"无法复制图纸中的扩展记录 {original.Name.LocalName}。");
+                    throw new InvalidDataException($"Cannot copy extension record '{original.Name.LocalName}' from the drawing.");
                 continue;
             }
             string type = original.Name.LocalName;

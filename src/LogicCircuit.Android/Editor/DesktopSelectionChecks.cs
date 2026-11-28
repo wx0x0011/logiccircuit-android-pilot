@@ -22,25 +22,25 @@ public sealed partial class MainActivity
         await WaitForRuntimeLayout(canvas);
         var at=canvas.TestSymbolCenter(source);
         TapDesktopView(canvas,at.X,at.Y);
-        RequireDesktop(canvas.SelectedId==source.Id,"单击未选中常量");
+        RequireDesktop(canvas.SelectedId==source.Id,"Tapping the constant did not select it.");
 
         long down=SystemClock.UptimeMillis();
         TouchSelection(MotionEventActions.Down,at,down);
         TouchSelection(MotionEventActions.Move,(at.X+Dp(24),at.Y),down);
         TouchSelection(MotionEventActions.Cancel,at,down);
         await Task.Delay(ViewConfiguration.LongPressTimeout+60);
-        RequireDesktop(desktopPopup==null && undo.Count==0 && source.Position==new GridPoint(2,2),"取消后的长按或移动修改了电路");
+        RequireDesktop(desktopPopup==null && undo.Count==0 && source.Position==new GridPoint(2,2),"Canceling the long press or drag changed the circuit.");
 
         await HoldAndChoose(at,"Settings…");
-        ApplySelectionForm(("常量值","9"));
-        RequireDesktop(Sheet.Elements.Single(e=>e.Id==source.Id).Get("Value")=="9","元件设置没有应用");
+        ApplySelectionForm(("Value","9"));
+        RequireDesktop(Sheet.Elements.Single(e=>e.Id==source.Id).Get("Value")=="9","The component settings were not applied.");
         var mid=canvas.TestGridLocation(8,6);
         TapDesktopView(canvas,mid.X,mid.Y);
-        RequireDesktop(canvas.SelectedId==wire.Id,"单击未选中导线");
+        RequireDesktop(canvas.SelectedId==wire.Id,"Tapping the wire did not select it.");
         await HoldAndChoose(mid,"Settings…");
-        ApplySelectionForm(("终点 X","12"));
+        ApplySelectionForm(("End X","12"));
         var changed=Sheet.Wires.Single();
-        RequireDesktop(changed.Id==wire.Id && changed.A==new GridPoint(5,6) && changed.B==new GridPoint(12,6),"导线端点设置错误");
+        RequireDesktop(changed.Id==wire.Id && changed.A==new GridPoint(5,6) && changed.B==new GridPoint(12,6),"The wire endpoint settings did not move the expected endpoint.");
 
         // Enclose the configured constant and wire while leaving a third symbol outside.
         var start=canvas.TestGridLocation(1,1); var end=canvas.TestGridLocation(13,8);
@@ -51,20 +51,20 @@ public sealed partial class MainActivity
         TouchSelection(MotionEventActions.Move,end,down);
         TouchSelection(MotionEventActions.Up,end,down);
         var expected=new HashSet<Guid>{source.Id,wire.Id};
-        RequireDesktop(canvas.SelectedIds.ToHashSet().SetEquals(expected),"双击拖框没有同时选中元件和导线");
+        RequireDesktop(canvas.SelectedIds.ToHashSet().SetEquals(expected),"Double-tapping and dragging did not select both the component and the wire.");
         await HoldAndChoose(mid,"Settings…");
-        ApplySelectionForm(("水平位移 ΔX","1"),("垂直位移 ΔY","2"));
+        ApplySelectionForm(("Horizontal offset (ΔX)","1"),("Vertical offset (ΔY)","2"));
         var moved=Sheet.Elements.Single(e=>e.Id==source.Id);
         RequireDesktop(moved.Position==new GridPoint(3,4) && Sheet.Wires.Single().A==new GridPoint(6,8) &&
-            Sheet.Wires.Single().B==new GridPoint(13,8) && canvas.SelectedIds.ToHashSet().SetEquals(expected),"混合选择设置没有整体移动并保留选择");
+            Sheet.Wires.Single().B==new GridPoint(13,8) && canvas.SelectedIds.ToHashSet().SetEquals(expected),"Moving the mixed selection changed its membership or did not move every selected item.");
         string before=doc.ToXml();
         int depth=undo.Count;
         await HoldAndChoose(canvas.TestSymbolCenter(moved),"Delete");
         RequireDesktop(undo.Count==depth+1 && Sheet.Wires.Count==0 && Sheet.Elements.Single().Id==keep.Id,
-            "删除没有只移除选区或产生了多个撤销步骤");
-        ChooseSelectionCommand(OpenDesktopCheckMenu("Edit"),"Undo");
+            "Delete did not remove exactly the selection in a single undo step.");
+        await ChooseDesktopCommand("Edit","Undo");
         RequireDesktop(undo.Count==depth && document.ToXml()==before && canvas.SelectedIds.ToHashSet().SetEquals(expected),
-            "撤销没有完整恢复选区、两个对象及其配置");
+            "Undo did not restore the selection, both objects, and their settings.");
     }
 
     private async Task CheckWireContinuation()
@@ -89,20 +89,20 @@ public sealed partial class MainActivity
         void CheckSignal()
         {
             var sim=new CircuitSimulation(document,Sheet.Id);
-            try { RequireDesktop(sim.IsValid && sim.ReadSymbol(probe.Id)=="1","续线没有把常量的高电平送到另一端探针"); }
+            try { RequireDesktop(sim.IsValid && sim.ReadSymbol(probe.Id)=="1","Extending the wire did not carry the high signal from the constant to the probe."); }
             finally { sim.Stop(); }
         }
         void CheckOriginals()
         {
             foreach(var source in originals)
                 RequireDesktop(Sheet.Wires.Any(w=>w.Id==source.Id && w.A==source.A && w.B==source.B),
-                    "续线改动了已有导线或分支");
+                    "Extending the wire changed an existing segment or branch.");
         }
-        void Undo()
+        async Task Undo()
         {
-            RequireDesktop(undo.Count==1,"续线未作为单个编辑步骤");
-            ChooseSelectionCommand(OpenDesktopCheckMenu("Edit"),"Undo");
-            RequireDesktop(document.ToXml()==before && undo.Count==0,"撤销续线未恢复原始拓扑和标识");
+            RequireDesktop(undo.Count==1,"Extending the wire did not create exactly one undo step.");
+            await ChooseDesktopCommand("Edit","Undo");
+            RequireDesktop(document.ToXml()==before && undo.Count==0,"Undo did not restore the original connections and wire IDs.");
         }
         void Tap(GridPoint p)
         {
@@ -122,32 +122,32 @@ public sealed partial class MainActivity
         foreach(bool select in new[]{false,true})
         {
             if(select) Tap(new(4,4));
-            RequireDesktop(canvas.SelectedId==(select?wire.Id:null),"起始选择状态错误");
+            RequireDesktop(canvas.SelectedId==(select?wire.Id:null),"The initial wire selection is incorrect.");
             var end=select?new GridPoint(10,7):other;
             Drag(tip,end);
             CheckOriginals();
-            RequireDesktop(Sheet.Wires.Count==originals.Length+1 && Segment(tip,end),"自由端拖动没有精确创建新导线");
+            RequireDesktop(Sheet.Wires.Count==originals.Length+1 && Segment(tip,end),"Dragging the free endpoint did not create a wire at the expected grid points.");
             if (end==other) CheckSignal();
-            Undo();
-            RequireDesktop(canvas.SelectedId==(select?wire.Id:null),"撤销未恢复原选择");
+            await Undo();
+            RequireDesktop(canvas.SelectedId==(select?wire.Id:null),"Undo did not restore the original selection.");
         }
-        ChooseSelectionCommand(OpenDesktopCheckMenu("Edit"),"Wire Tool");
+        await ChooseAndroidTool("Touch editing","Wire Tool");
         var bend=new GridPoint(9,6);
         Tap(tip); Tap(bend);
-        RequireDesktop(Sheet.Wires.Count==originals.Length && undo.Count==0,"折线预览提前修改项目");
+        RequireDesktop(Sheet.Wires.Count==originals.Length && undo.Count==0,"The wire route preview changed the project.");
         Tap(other);
         CheckOriginals();
-        RequireDesktop(Sheet.Wires.Count==originals.Length+2 && Segment(tip,bend) && Segment(bend,other),"逐点续线未在另一端精确连接");
+        RequireDesktop(Sheet.Wires.Count==originals.Length+2 && Segment(tip,bend) && Segment(bend,other),"Tapping out the route did not connect the bend to the intended endpoint.");
         CheckSignal();
-        Undo();
-        ChooseSelectionCommand(OpenDesktopCheckMenu("Edit"),"Selection Tool");
+        await Undo();
+        await ChooseAndroidTool("Touch editing","Selection Tool");
         Tap(new(4,4));
         await HoldAndChoose(canvas.TestGridLocation(tip.X,tip.Y),"Move endpoint…");
         var movedEnd=new GridPoint(8,7);
         Tap(movedEnd);
         RequireDesktop(Sheet.Wires.Count==originals.Length && Sheet.Wires.Any(w=>w.Id==wire.Id && w.A==joint && w.B==movedEnd) &&
-            Sheet.Wires.Any(w=>w.Id==branch.Id && w.A==joint && w.B==branch.B),"显式改接没有移动指定端点或修改了支线");
-        Undo();
+            Sheet.Wires.Any(w=>w.Id==branch.Id && w.A==joint && w.B==branch.B),"Move endpoint did not move the chosen endpoint or changed the branch.");
+        await Undo();
     }
 
 
@@ -161,7 +161,7 @@ public sealed partial class MainActivity
             for(int n=0;n<20 && desktopPopup==null;n++) await Task.Delay(25);
         }
         finally { TouchSelection(MotionEventActions.Up,p,down); }
-        var menu=desktopPopup?.Menu ?? throw new InvalidOperationException("长按未显示所选对象的菜单");
+        var menu=desktopPopup?.Menu ?? throw new InvalidOperationException("Long-pressing the selection did not open its context menu.");
         ChooseSelectionCommand(menu,command);
     }
 
@@ -169,26 +169,26 @@ public sealed partial class MainActivity
     {
         using var e=MotionEvent.Obtain(down,SystemClock.UptimeMillis(),action,p.X,p.Y,0)!;
         e.SetSource(InputSourceType.Touchscreen);
-        RequireDesktop(canvas.DispatchTouchEvent(e),"画布未接收选择手势");
+        RequireDesktop(canvas.DispatchTouchEvent(e),"The canvas did not receive the selection gesture.");
     }
 
     private static void ChooseSelectionCommand(IMenu menu,string command)
     {
         var item=MenuItems(menu).Single(i=>i.TitleFormatted?.ToString()==command);
-        RequireDesktop(item.IsEnabled && menu.PerformIdentifierAction(item.ItemId,0),"菜单命令不可用："+command);
+        RequireDesktop(item.IsEnabled && menu.PerformIdentifierAction(item.ItemId,0),"The menu command is unavailable: "+command);
     }
 
     private void ApplySelectionForm(params (string Name,string Value)[] changes)
     {
-        var dialog=selectionSettingsDialog ?? throw new InvalidOperationException("设置对话框没有显示");
-        RequireDesktop(dialog.IsShowing,"设置窗口已关闭");
+        var dialog=selectionSettingsDialog ?? throw new InvalidOperationException("The settings dialog did not appear.");
+        RequireDesktop(dialog.IsShowing,"The settings dialog closed before the properties could be edited.");
         foreach(var (label,value) in changes)
         {
             var input=(EditText)DesktopControl(dialog.Window!.DecorView,label);
             input.Text=value;
         }
         dialog.GetButton((int)DialogButtonType.Positive)!.PerformClick();
-        RequireDesktop(!dialog.IsShowing,"属性更改未被接受");
+        RequireDesktop(!dialog.IsShowing,"The dialog did not accept the property changes.");
     }
 }
 

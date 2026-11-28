@@ -7,7 +7,7 @@ internal static class DocumentFormatChecks {
     }
     public static void Run() {
         CheckWireEndpoints();
-        var document = CircuitDocument.New("中文电路");
+        var document = CircuitDocument.New("Étude Ω");
         var main = document.ActiveSheet;
         var scope = main.Add("Probe", new(12,1),"Q");
         var button = main.Add("Button", new(0,1),"A");
@@ -21,7 +21,7 @@ internal static class DocumentFormatChecks {
         Check(first.A == CircuitGeometry.Pins(button).Single().Point,"Wire detached during drag.");
         main.Rotate(button.Id);
         Check(first.A == CircuitGeometry.Pins(button).Single().Point,"Wire detached during rotation.");
-        var sub = document.AddSheet("全加器");
+        var sub = document.AddSheet("Full adder");
         var pin = sub.Add("InputPin",new(1,2),"A");
         var instance = main.AddSubcircuit(sub.Id,new(3,10));
         var terminal = CircuitGeometry.Pins(instance).Single();
@@ -33,13 +33,13 @@ internal static class DocumentFormatChecks {
         bool refused=false;
         try { sub.AddSubcircuit(main.Id,new(0,0)); } catch (InvalidOperationException) { refused=true; }
         Check(refused,"Recursive circuit placement was accepted.");
-        document.Xml.Root!.Add(new XElement(XName.Get("Extension","urn:example:plugin"), new XAttribute("note","中文")));
+        document.Xml.Root!.Add(new XElement(XName.Get("Extension","urn:example:plugin"), new XAttribute("note","données ♫")));
         var before = document.ToXml();
         using var stream = new MemoryStream();
         document.Save(stream); stream.Position=0;
         var copy = CircuitDocument.Load(stream);
-        Check(stream.CanRead && copy.Name=="中文电路" && copy.Sheets.Count==2,"Project round-trip failed.");
-        Check(copy.Xml.Root!.Element(XName.Get("Extension","urn:example:plugin"))?.Attribute("note")?.Value=="中文","Unknown XML payload lost.");
+        Check(stream.CanRead && copy.Name=="Étude Ω" && copy.Sheets.Count==2,"Project round-trip failed.");
+        Check(copy.Xml.Root!.Element(XName.Get("Extension","urn:example:plugin"))?.Attribute("note")?.Value=="données ♫","Unknown XML payload lost.");
         Check(copy.ActiveSheet.Wires.Select(w=>w.Id).SequenceEqual(main.Wires.Select(w=>w.Id)),"Wire identity changed.");
         Check(CircuitDocument.Parse(before).FindSheet(sub.Id)?.Elements.Count==2,"Snapshot lost child circuit.");
         refused=false;
@@ -65,13 +65,13 @@ internal static class DocumentFormatChecks {
         clipping.SetProperty(memory.Id,"Data",Convert.ToBase64String(new byte[]{2,7}));
         clipping.SetProperty(memory.Id,"DataBitWidth","16");
         Check(Convert.FromBase64String(memory.Get("Data")).SequenceEqual(new byte[]{2,0,7}),"Resizing ROM merged adjacent words.");
-        const string section="<Section xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Paragraph><Run FontWeight='Bold'>说明</Run><LineBreak/><Run>示例</Run><InlineUIContainer><Image Width='1' Height='1'/></InlineUIContainer></Paragraph></Section>";
+        const string section="<Section xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Paragraph><Run FontWeight='Bold'>Résumé</Run><LineBreak/><Run>Δοκιμή</Run><InlineUIContainer><Image Width='1' Height='1'/></InlineUIContainer></Paragraph></Section>";
         var png=Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
         string pack=CircuitNoteContent.Encode(section,new[]{png});
         var note=clipping.Add("TextNote",new(0,10));
         clipping.SetProperty(note.Id,"Note",pack);
         var decoded=note.NoteContent();
-        Check(decoded.Text=="说明\n示例" && decoded.Markup!.Contains("Bold") && decoded.Images.Single().SequenceEqual(png),"Rich text, line break or embedded PNG lost.");
+        Check(decoded.Text=="Résumé\nΔοκιμή" && decoded.Markup!.Contains("Bold") && decoded.Images.Single().SequenceEqual(png),"Rich text, line break or embedded PNG lost.");
         clipping.SetProperty(note.Id,"Width","5");
         Check(note.Get("Note")==pack,"Changing note geometry replaced the original rich text package.");
     }

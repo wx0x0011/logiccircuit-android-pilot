@@ -26,51 +26,56 @@ public sealed partial class MainActivity
         await WaitForRuntimeLayout(projectPanel);
         DesktopControl("Sheet "+child.Name).PerformClick();
         RequireDesktop(Sheet.Id==child.Id && sheetCaption.Text==child.Name &&
-            sheetCaption.StateDescription?.Contains(doc.Name)==true,"编辑侧栏切换图纸后标题或项目名错误");
+            sheetCaption.StateDescription?.Contains(doc.Name)==true,"Switching circuits in the editing sidebar showed the wrong circuit or project name.");
         DesktopControl("Sheet "+sheet.Name).PerformClick();
-        RequireDesktop(Sheet.Id==sheet.Id && sheetCaption.Text==sheet.Name,"编辑侧栏没有返回原图纸");
+        RequireDesktop(Sheet.Id==sheet.Id && sheetCaption.Text==sheet.Name,"The editing sidebar did not return to the original circuit.");
+        await CheckCircuitMenuState();
+        CheckPowerShortcut();
         var sim = PowerOnForChecks();
         var first = sim.RootInstance.Children[0];
         var second = sim.RootInstance.Children[1];
         try
         {
+            await CheckCircuitMenuState();
             await WaitForRuntimeLayout(runTree);
             var settings=runSidebar.GetChildAt(1)!;
             RequireDesktop(settings.Height>0 && settings.Top-runTree.Bottom is >=0 and <=2,
-                "频率设置没有紧接运行树，或被挤出面板");
+                "The frequency controls are misplaced below the running circuit tree or extend beyond the panel.");
             RequireDesktop(DesktopControl("Frequency") is SeekBar && DesktopControl("Actual frequency") is TextView,
-                "运行时钟控制或实际频率不可见");
-            RequireDesktop(DesktopControl("Maximum speed") is CheckBox, "最高速度开关不可见");
+                "The clock controls or actual frequency are not visible.");
+            RequireDesktop(DesktopControl("Maximum speed") is CheckBox, "The Maximum speed control is missing.");
             await ShowTestInstance(first);
             TapPanelButton(button);
-            RequireDesktop(sim.ReadSymbol(button.Id)=="1","第一个实例的按钮未置位");
+            RequireDesktop(sim.ReadSymbol(button.Id)=="1","The button in the first instance did not turn on.");
             await ShowTestInstance(second);
-            RequireDesktop(sim.ReadSymbol(button.Id)=="0","重复实例共享了按钮状态");
+            RequireDesktop(sim.ReadSymbol(button.Id)=="0","Two instances shared the same button state.");
             await SelectTestOrientation("Landscape",ScreenOrientation.SensorLandscape,AndroidOrientation.Landscape);
-            RequireDesktop(ReferenceEquals(sim,simulation) && ReferenceEquals(second,sim.CurrentInstance),"旋转重置了运行实例");
+            await CheckCircuitMenuState();
+            RequireDesktop(ReferenceEquals(sim,simulation) && ReferenceEquals(second,sim.CurrentInstance),"Rotating the screen reset the running instance.");
             await ToggleTestSidebar("Running Circuit",true);
             RequireDesktop(projectPanel.Visibility==ViewStates.Gone && !displayPreferences.GetBoolean("sidebar-visible",true),
-                "运行中的侧栏未隐藏或未记录选择");
+                "The running sidebar remained visible or its setting was not saved.");
             await SelectTestOrientation("Portrait",ScreenOrientation.SensorPortrait,AndroidOrientation.Portrait);
-            RequireDesktop(projectPanel.Visibility==ViewStates.Gone && ReferenceEquals(second,sim.CurrentInstance),"旋转丢失隐藏状态或当前实例");
+            await CheckCircuitMenuState();
+            RequireDesktop(projectPanel.Visibility==ViewStates.Gone && ReferenceEquals(second,sim.CurrentInstance),"Rotating the screen lost the hidden sidebar setting or the current instance.");
             await ToggleTestSidebar("Running Circuit",false);
             RequireDesktop(projectPanel.Visibility==ViewStates.Visible && displayPreferences.GetBoolean("sidebar-visible",false),
-                "侧栏未恢复");
+                "The sidebar did not return.");
             await ShowTestInstance(first);
-            RequireDesktop(sim.ReadSymbol(button.Id)=="1","返回初始实例后丢失自锁按钮值");
+            RequireDesktop(sim.ReadSymbol(button.Id)=="1","Returning to the first instance lost the toggle button state.");
         }
         finally
         {
             DesktopControl("Simulation power").PerformClick();
             await SelectTestOrientation("Follow system",ScreenOrientation.Unspecified,null);
         }
-        RequireDesktop(simulation==null && ReferenceEquals(Sheet,sheet),"关机后未返回编辑图纸");
+        RequireDesktop(simulation==null && ReferenceEquals(Sheet,sheet),"Switching the power off did not return to the circuit being edited.");
     }
 
     private CircuitSimulation PowerOnForChecks()
     {
         DesktopControl("Simulation power").PerformClick();
-        return simulation ?? throw new InvalidOperationException("工作台电源未启动仿真");
+        return simulation ?? throw new InvalidOperationException("Switching the power on did not start the simulation.");
     }
 
     private static async Task WaitForRuntimeLayout(View view)
@@ -80,7 +85,7 @@ public sealed partial class MainActivity
             await Task.Delay(32);
             if (view.IsShown && !view.IsLayoutRequested && view.Width>0 && view.Height>0) return;
         }
-        throw new InvalidOperationException("运行面板尚未布局");
+        throw new InvalidOperationException("The running circuit panel did not finish laying out.");
     }
 
     private async Task ShowTestInstance(Instance target)
@@ -99,11 +104,11 @@ public sealed partial class MainActivity
             await WaitForRuntimeLayout(list);
             row=FindVisible();
         }
-        RequireDesktop(row!=null,"运行树未显示 "+description);
+        RequireDesktop(row!=null,"The running circuit tree did not show "+description);
         row!.PerformClick();
         await WaitForRuntimeLayout(canvas);
         RequireDesktop(ReferenceEquals(simulation?.CurrentInstance,target) && sheetCaption.Text!.Contains(target.Sheet.Name),
-            "未进入运行实例 "+description);
+            "Could not open the running instance "+description);
     }
 
     private async Task SelectTestOrientation(string name, ScreenOrientation mode, AndroidOrientation? expected)
@@ -112,42 +117,43 @@ public sealed partial class MainActivity
         var saved=displayPreferences.GetString("orientation","System");
         async Task SelectOption(bool apply)
         {
-            ChooseSelectionCommand(OpenDesktopCheckMenu("Tools"),"Options");
-            var dialog=desktopOptionsDialog ?? throw new InvalidOperationException("Tools → Options 对话框未打开");
+            if(simulation!=null) await ChooseAndroidTool("Workspace","Screen orientation…");
+            else await ChooseDesktopCommand("Tools","Options");
+            var dialog=desktopOptionsDialog ?? throw new InvalidOperationException("The Options dialog did not open.");
             await WaitForRuntimeLayout(dialog.Window!.DecorView);
             var spinner=(Spinner)DesktopControl(dialog.Window.DecorView,"Screen orientation");
             var choices=Enumerable.Range(0,spinner.Count).Select(i=>spinner.GetItemAtPosition(i)?.ToString()).ToArray();
-            RequireDesktop(choices.SequenceEqual(new[]{"Follow system","Portrait","Landscape"}),"方向选项不完整");
+            RequireDesktop(choices.SequenceEqual(new[]{"Follow system","Portrait","Landscape"}),"The screen orientation choices are incomplete.");
             spinner.SetSelection(Array.IndexOf(choices,name));
             RequireDesktop(RequestedOrientation==previous && displayPreferences.GetString("orientation","System")==saved,
-                "应用前方向设置已生效");
+                "Screen orientation changed before Apply was pressed.");
             dialog.GetButton((int)(apply?DialogButtonType.Positive:DialogButtonType.Negative))!.PerformClick();
             for(int frame=0;frame<20 && dialog.IsShowing;frame++) await Task.Delay(25);
-            RequireDesktop(!dialog.IsShowing,"Options 未关闭");
+            RequireDesktop(!dialog.IsShowing,"The Options dialog remained open.");
         }
         if (name=="Landscape")
         {
             await SelectOption(false);
             RequireDesktop(RequestedOrientation==previous && displayPreferences.GetString("orientation","System")==saved,
-                "取消后方向发生改变");
+                "Cancel changed the screen orientation.");
         }
         await SelectOption(true);
         RequireDesktop(RequestedOrientation==mode && displayPreferences.GetString("orientation","System")==
-            (expected==null?"System":name),"Options 未保存或应用 "+name);
+            (expected==null?"System":name),"Options did not save or apply "+name);
 
         if (expected==null || Resources!.Configuration!.SmallestScreenWidthDp>=600) return;
         for(int n=0;n<40 && (Resources.Configuration.Orientation!=expected ||
             (expected==AndroidOrientation.Landscape)!=(Window!.DecorView.Width>Window.DecorView.Height));n++)
             await Task.Delay(100);
         RequireDesktop(Resources.Configuration.Orientation==expected && (expected==AndroidOrientation.Landscape)==
-            (Window!.DecorView.Width>Window.DecorView.Height),"窗口实际未旋转 "+name);
+            (Window!.DecorView.Width>Window.DecorView.Height),"The window did not rotate to "+name);
         await Task.Delay(140);
     }
 
     private void TapPanelButton(CircuitElement symbol)
     {
         var point=canvas.TestSymbolCenter(symbol);
-        RequireDesktop(point.X>=0 && point.X<canvas.Width && point.Y>=0 && point.Y<canvas.Height,"运行按钮不在可见画布："+symbol.Label);
+        RequireDesktop(point.X>=0 && point.X<canvas.Width && point.Y>=0 && point.Y<canvas.Height,"The running button is outside the visible canvas: "+symbol.Label);
         TapDesktopView(canvas,point.X,point.Y);
     }
 }

@@ -14,7 +14,7 @@ public sealed class ScriptProject {
     public CircuitTester Tester() => new(document, document.ActiveSheet);
     public CircuitTester Tester(string circuitName) {
         var sheet = document.Sheets.FirstOrDefault(s => s.Name == circuitName);
-        return sheet == null ? throw new ArgumentException($"没有名为 {circuitName} 的电路。") : new(document, sheet);
+        return sheet == null ? throw new ArgumentException($"No circuit is named '{circuitName}'.") : new(document, sheet);
     }
 }
 
@@ -41,9 +41,9 @@ public sealed class CircuitTester {
     public string[] InputNames => inputs.Keys.ToArray();
     public string[] OutputNames => outputs.Keys.ToArray();
     public void SetInput(string inputName, int value) {
-        if (!inputs.TryGetValue(inputName,out var element)) throw new ArgumentException($"找不到输入 {inputName}。");
+        if (!inputs.TryGetValue(inputName,out var element)) throw new ArgumentException($"Input '{inputName}' was not found.");
         int bits = CircuitGeometry.Pins(element)[0].BitWidth;
-        if (bits < 32 && (value < 0 || (uint)value >= (1u << bits))) throw new ArgumentOutOfRangeException(nameof(value), $"输入 {inputName} 只有 {bits} 位。");
+        if (bits < 32 && (value < 0 || (uint)value >= (1u << bits))) throw new ArgumentOutOfRangeException(nameof(value), $"Input '{inputName}' has a width of {bits} bits.");
         pending[element.Id] = unchecked((uint)value);
     }
     public bool Evaluate() {
@@ -53,16 +53,16 @@ public sealed class CircuitTester {
     }
     public void Tick() { if (Evaluate()) simulation.Tick(); }
     public long GetStateOutput(string outputName) {
-        if (!outputs.TryGetValue(outputName,out var output)) throw new ArgumentException($"找不到输出 {outputName}。");
+        if (!outputs.TryGetValue(outputName,out var output)) throw new ArgumentException($"Output '{outputName}' was not found.");
         return simulation.PackedOutput(output.Id).Packed;
     }
     public int GetOutput(string outputName) {
-        if (!outputs.TryGetValue(outputName,out var output)) throw new ArgumentException($"找不到输出 {outputName}。");
+        if (!outputs.TryGetValue(outputName,out var output)) throw new ArgumentException($"Output '{outputName}' was not found.");
         var (packed,width) = simulation.PackedOutput(output.Id);
         int result = 0;
         for (int bit=0; bit<width; bit++) {
             var signal = (State)((packed >> (2*bit)) & 3L);
-            if (signal == State.Off) throw new InvalidOperationException("输出包含高阻位。可用 GetStateOutput 读取三态值。");
+            if (signal == State.Off) throw new InvalidOperationException("The output contains a high-impedance bit. Use GetStateOutput to read its three-state value.");
             if (signal == State.On1) result |= 1 << bit;
         }
         return result;
@@ -72,7 +72,7 @@ public sealed class CircuitTester {
 public sealed partial class CircuitSimulation {
     internal (long Packed, int Width) PackedOutput(Guid id) {
         if (!IsValid || state == null || FindPart(id) is not {} part || part.Ports.Length == 0)
-            throw new InvalidOperationException(Error ?? "找不到可读取的输出。");
+            throw new InvalidOperationException(Error ?? "No readable output was found.");
         var bits = part.Ports[0].Bus.Bits;
         long packed = 0;
         for (int i=0; i<bits.Length; i++) packed |= (long)state[bits[i]] << (2*i);

@@ -11,11 +11,19 @@ namespace LogicCircuit.AndroidPilot;
 
 internal sealed partial class EditorInstruments
 {
-    private string[][]? visibleFrames;
+    internal bool CanOpenDesktopScope(CircuitSimulation? simulation) =>
+        scope == null && simulation is { IsValid: true, ConnectedProbes.Count: > 0 };
+
+    internal void OpenDesktopProbeScope(CircuitSimulation simulation)
+    {
+        if (!CanOpenDesktopScope(simulation)) return;
+        probeTrace = new ScopeTrace(simulation.ConnectedProbes);
+        probeTrace.Sample(simulation);
+        OpenScope();
+    }
 
     private void RefreshScope()
     {
-        visibleFrames = null;
         if (scope == null) return;
         for (int i = 0; i < scope.ChildCount; i++)
             scope.GetChildAt(i)?.Invalidate();
@@ -23,9 +31,9 @@ internal sealed partial class EditorInstruments
 
     private ListView ScopeList()
     {
-        var list = new ListView(activity) { DividerHeight = 0, ContentDescription = "示波器通道" };
+        var list = new ListView(activity) { DividerHeight = 0, ContentDescription = "Oscilloscope channels" };
         list.SetBackgroundColor(Color.Rgb(20,29,38));
-        list.Adapter = new ScopeAdapter(this);
+        list.Adapter = new ScopeAdapter(this, DisplayedTrace, probeTrace != null);
         return list;
     }
 
@@ -34,20 +42,23 @@ internal sealed partial class EditorInstruments
         var list = ScopeList();
         scope = list;
         var dialog = new AlertDialog.Builder(activity)
-            .SetTitle($"示波器 · {channels.Length} 路 · 最近 {Capacity} 个采样")!
-            .SetView(list)!.SetPositiveButton("关闭", (_, _) => {})!.Show()!;
-        dialog.DismissEvent += (_, _) => { if (ReferenceEquals(scope, list)) scope = null; };
+            .SetTitle(probeTrace != null ? "Logic Circuit Oscilloscope" : "Current circuit waveforms")!
+            .SetMessage($"Channels: {DisplayedTrace.Channels.Count} · Last {Capacity} samples")!
+            .SetView(list)!.SetPositiveButton("Close", (_, _) => {})!.Show()!;
+        dialog.DismissEvent += (_, _) => {
+            if (ReferenceEquals(scope, list)) { scope = null; probeTrace = null; }
+        };
     }
 
-    private sealed class ScopeAdapter(EditorInstruments owner) : BaseAdapter<string>
+    private sealed class ScopeAdapter(EditorInstruments owner, ScopeTrace trace, bool showPath) : BaseAdapter<string>
     {
-        public override int Count => owner.channels.Length;
-        public override string this[int position] => owner.channels[position].Label;
+        public override int Count => trace.Channels.Count;
+        public override string this[int position] => trace.Channels[position].Label;
         public override long GetItemId(int position) => position;
 
         public override AView GetView(int position, AView? convertView, ViewGroup? parent)
         {
-            var row = convertView as ScopeRow ?? new ScopeRow(owner.activity, owner)
+            var row = convertView as ScopeRow ?? new ScopeRow(owner.activity, trace, showPath)
             {
                 LayoutParameters = new AbsListView.LayoutParams(-1, owner.Dp(48))
             };
@@ -56,7 +67,7 @@ internal sealed partial class EditorInstruments
         }
     }
 
-    private sealed class ScopeRow(Context context, EditorInstruments owner) : AView(context)
+    private sealed class ScopeRow(Context context, ScopeTrace trace, bool showPath) : AView(context)
     {
         private readonly Paint paint = new(PaintFlags.AntiAlias);
         private int lane;
@@ -64,7 +75,7 @@ internal sealed partial class EditorInstruments
         internal void Bind(int position)
         {
             lane = position;
-            ContentDescription = owner.channels[lane].Label;
+            ContentDescription = trace.Channels[lane].Label;
             Invalidate();
         }
 
@@ -85,9 +96,11 @@ internal sealed partial class EditorInstruments
             paint.Color = Color.Rgb(220,231,233);
             canvas.Save();
             canvas.ClipRect(4*d, 0, x0-2*d, Height);
-            canvas.DrawText(owner.channels[lane].Label, 6*d, mid, paint);
+            string label = trace.Channels[lane].Label;
+            float labelX = showPath ? Math.Min(6*d, x0 - 4*d - paint.MeasureText(label)) : 6*d;
+            canvas.DrawText(label, labelX, mid, paint);
             canvas.Restore();
-            var frames = owner.visibleFrames ??= owner.history.ToArray();
+            var frames = trace.Frames;
             int offset = Capacity - frames.Length;
             float Y(string v) => v == "1" ? high : v == "0" ? low : mid;
             string previous = "";
@@ -113,11 +126,11 @@ internal sealed partial class EditorInstruments
         try
         {
             const int count = 300;
-            var doc = CircuitDocument.New("示波器列表检查");
+            var doc = CircuitDocument.New("Oscilloscope channel list test");
             var sheet = doc.ActiveSheet;
             var source = sheet.Add("Button", new(1, 2));
             for (int i = 0; i < count; i++)
-                sheet.Add("Probe", new(12, i*4), $"通道 {i+1}");
+                sheet.Add("Probe", new(12, i*4), $"Channel {i+1}");
             var last = sheet.Elements.Last();
             sheet.AddWire(CircuitGeometry.Pins(source).Single().Point, CircuitGeometry.Pins(last).Single().Point);
             var simulation = new CircuitSimulation(doc, sheet.Id);
@@ -126,9 +139,9 @@ internal sealed partial class EditorInstruments
             instruments.Sample(doc, sheet.Id, simulation);
             simulation.ToggleInput(source.Id);
             instruments.Sample(doc, sheet.Id, simulation);
-            var frames = instruments.history.ToArray();
-            if (instruments.channels.Length != count || frames[0][count-1] != "0" || frames[1][count-1] != "1")
-                throw new InvalidDataException("末路采样遗漏");
+            var frames = instruments.sheetTrace.History.ToArray();
+            if (instruments.sheetTrace.Channels.Count != count || frames[0][count-1] != "0" || frames[1][count-1] != "1")
+                throw new InvalidDataException("Samples are missing from the last channel.");
 
             using var list = instruments.ScopeList();
             int w = instruments.Dp(320), h = instruments.Dp(144);
@@ -144,14 +157,14 @@ internal sealed partial class EditorInstruments
             Layout();
             if (list.LastVisiblePosition != count-1 || list.GetChildAt(list.ChildCount-1)?.ContentDescription != last.Label ||
                 list.ChildCount >= count)
-                throw new InvalidDataException("末路滚动或视图回收失败");
+                throw new InvalidDataException("Could not scroll to the last channel or recycle the channel rows.");
             using var bitmap = Bitmap.CreateBitmap(w, h, Bitmap.Config.Argb8888!)!;
             using var canvas = new Canvas(bitmap);
             list.Draw(canvas);
             simulation.Stop();
-            return $"PASS · 示波器 {count} 路：末路 0→1、列表滚动与绘制";
+            return $"PASS · Oscilloscope with {count} channels: the last channel changed from 0 to 1 and the list scrolled and rendered.";
         }
-        catch (Exception ex) { return "FAIL · 示波器长列表：" + ex.Message; }
+        catch (Exception ex) { return "FAIL · Oscilloscope channel list: " + ex.Message; }
     }
 #endif
 }

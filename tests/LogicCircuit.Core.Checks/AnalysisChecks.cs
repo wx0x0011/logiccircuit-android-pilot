@@ -4,7 +4,8 @@ internal static class AnalysisChecks {
     public static void Run() {
         IndependentSubcircuitPaths();
         TriStateAndDualReadRom();
-        var doc = CircuitDocument.New("仪表");
+        DesktopTruthTableUsesExternalPins();
+        var doc = CircuitDocument.New("Instruments");
         var sheet = doc.ActiveSheet;
         var input = sheet.Add("InputPin", new(0,0),"A");
         var output = sheet.Add("OutputPin", new(9,0),"Y");
@@ -26,9 +27,36 @@ internal static class AnalysisChecks {
     private static GridPoint Point(CircuitElement element, string? pin = null) =>
         CircuitGeometry.Pins(element).Single(p => pin == null || p.Name == pin).Point;
 
+    private static void DesktopTruthTableUsesExternalPins() {
+        var doc = CircuitDocument.New();
+        var sheet = doc.ActiveSheet;
+        var button = sheet.Add("Button", new(0,20), "Local switch");
+        var probe = sheet.Add("Probe", new(10,20), "Tap");
+        sheet.AddWire(Point(button), Point(probe));
+        if (new CircuitTruthTable(doc,sheet.Id).RowCount != 2)
+            throw new InvalidOperationException("The Android signal table lost its button/probe inputs.");
+        bool missingPins = false;
+        try { _ = new CircuitTruthTable(doc,sheet.Id,externalPinsOnly:true); }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("input pin")) { missingPins = true; }
+        if (!missingPins) throw new InvalidOperationException("Desktop Truth Table accepted a circuit with no external pins.");
+
+        var low = sheet.Add("InputPin",new(0,0),"Low");
+        var high = sheet.Add("InputPin",new(0,8),"High");
+        sheet.SetProperty(low.Id,"Index","2");
+        sheet.SetProperty(high.Id,"Index","1");
+        var output = sheet.Add("OutputPin",new(15,0),"Q");
+        sheet.AddWire(Point(low),Point(output));
+        var desktop = new CircuitTruthTable(doc,sheet.Id,externalPinsOnly:true);
+        var rows = desktop.Page(0,4).Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        if (desktop.RowCount != 4 || !rows.SequenceEqual(new[]{"High\tLow\t│\tQ", "0\t0\t│\t0", "0\t1\t│\t1", "1\t0\t│\t0", "1\t1\t│\t1"}))
+            throw new InvalidOperationException("External pin order, row count, or output bits do not match the desktop truth table.");
+        if (new CircuitTruthTable(doc,sheet.Id).RowCount != 8)
+            throw new InvalidOperationException("The Android signal table omitted the internal switch on a circuit with pins.");
+    }
+
     private static void RejectFeedback(CircuitDocument doc, CircuitSheet sheet) {
         try { _ = new CircuitTruthTable(doc,sheet.Id); }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("反馈") && ex.Message.Contains(sheet.Name)) { return; }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("feedback") && ex.Message.Contains(sheet.Name)) { return; }
         throw new InvalidOperationException($"True combinational feedback on {sheet.Name} was accepted.");
     }
 

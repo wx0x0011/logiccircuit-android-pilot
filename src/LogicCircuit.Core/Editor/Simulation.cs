@@ -20,6 +20,26 @@ public sealed partial class CircuitSimulation {
     public string? Error { get; private set; }
     public Instance RootInstance { get; private set; } = null!;
     public Instance CurrentInstance { get; private set; } = null!;
+    public sealed record ScopeChannel(Guid RuntimeId, string Label);
+    public IReadOnlyList<ScopeChannel> ConnectedProbes { get; private set; } = Array.Empty<ScopeChannel>();
+
+    private void BindProbeChannels(HashSet<int> driven) {
+        var channels = new List<ScopeChannel>();
+        void Collect(Instance instance, string path) {
+            foreach (var part in instances[instance].Parts) {
+                if (part.Element.Kind != "Probe" || !part.Ports[0].Bus.Bits.Any(driven.Contains)) continue;
+                var e = part.Element;
+                string name = e.Label == "Probe" ? $"Probe ({e.Position.X}, {e.Position.Y})" : e.Label;
+                channels.Add(new ScopeChannel(Handle(part), path + "/" + name));
+            }
+            foreach (var child in instance.Children) {
+                var point = child.Symbol!.Position;
+                Collect(child, $"{path}/{child.Sheet.Name} ({point.X}, {point.Y})");
+            }
+        }
+        Collect(RootInstance, RootInstance.Sheet.Name);
+        ConnectedProbes = channels;
+    }
     public sealed class Instance {
         private readonly List<Instance> children = new();
         public CircuitSheet Sheet { get; }
@@ -65,7 +85,7 @@ public sealed partial class CircuitSimulation {
     private void Evaluate(bool clock) {
         if (stopped || !IsValid || state == null) return;
         if (!state.Evaluate(clock, Math.Clamp((long)state.Count * 128L, 4096L, 1000000L)))
-            Error = "电路无法稳定。请检查组合反馈或振荡回路。";
+            Error = "The circuit did not settle. Check for combinational feedback or an oscillating loop.";
     }
 
     public void Tick() {
@@ -174,7 +194,7 @@ public sealed partial class CircuitSimulation {
             return uint.Parse(text.Substring(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
         if (long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out long value))
             return unchecked((uint)value);
-        throw new InvalidDataException($"常量 {e.Label} 的值无效：{text}");
+        throw new InvalidDataException($"Constant '{e.Label}' has an invalid value '{text}'.");
     }
 
     private readonly List<Part> clocked = new();

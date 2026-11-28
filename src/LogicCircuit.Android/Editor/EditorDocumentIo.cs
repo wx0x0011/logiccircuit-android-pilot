@@ -9,7 +9,7 @@ internal static class EditorDocumentIo
 {
     internal static CircuitDocument Load(ContentResolver resolver, AndroidUri uri)
     {
-        using var input = resolver.OpenInputStream(uri) ?? throw new IOException("文件提供程序没有返回数据流。");
+        using var input = resolver.OpenInputStream(uri) ?? throw new IOException("The selected file could not be opened for reading.");
         return CircuitDocument.Load(input);
     }
 
@@ -32,7 +32,7 @@ internal static class EditorDocumentIo
 
     internal static void Write(ContentResolver resolver, AndroidUri uri, Stream snapshot)
     {
-        using var output = resolver.OpenOutputStream(uri, "wt") ?? throw new IOException("无法写入所选位置。");
+        using var output = resolver.OpenOutputStream(uri, "wt") ?? throw new IOException("Could not write to the selected location.");
         snapshot.CopyTo(output);
         output.Flush();
     }

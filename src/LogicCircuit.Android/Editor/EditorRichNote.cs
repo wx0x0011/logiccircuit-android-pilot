@@ -24,7 +24,7 @@ public sealed partial class MainActivity
         strip.AddView(tools);
         form.AddView(strip, new LinearLayout.LayoutParams(-1, -2));
         var edit = new EditText(this) {
-            ContentDescription = "富文本注释正文",
+            ContentDescription = "Rich text note body",
             InputType = InputTypes.ClassText | InputTypes.TextFlagMultiLine | InputTypes.TextFlagCapSentences,
             Gravity = GravityFlags.Top | GravityFlags.Start, TextSize = 16
         };
@@ -35,7 +35,7 @@ public sealed partial class MainActivity
         edit.SetMaxLines(10);
         form.AddView(edit, new LinearLayout.LayoutParams(-1, -2));
         try { RichNoteSpans.Load(edit, e.NoteContent()); }
-        catch (Exception ex) { Message("无法打开注释", ex.Message); return; }
+        catch (Exception ex) { Message("Could not open note", ex.Message); return; }
         bool dirty = false;
         edit.TextChanged += (_,_) => dirty = true;
         int savedStart = 0, savedEnd = 0;
@@ -68,46 +68,46 @@ public sealed partial class MainActivity
                     if (b < length) b++;
                 }
             }
-            if (b == a) { Notify(paragraph ? "请先输入段落文字。" : "长按选中要设置格式的文字。"); return; }
+            if (b == a) { Notify(paragraph ? "Enter a paragraph first." : "Touch and hold to select the text you want to format."); return; }
             format(text, a, b);
             dirty = true;
             edit.Invalidate();
         }
 
-        Button("粗体","切换选区粗体",()=>Apply((t,a,b)=>ToggleTypeface(t,a,b,TypefaceStyle.Bold)));
-        Button("斜体","切换选区斜体",()=>Apply((t,a,b)=>ToggleTypeface(t,a,b,TypefaceStyle.Italic)));
-        Button("下划线","切换选区下划线",()=>Apply((t,a,b)=>{
+        Button("Bold","Toggle bold for selected text",()=>Apply((t,a,b)=>ToggleTypeface(t,a,b,TypefaceStyle.Bold)));
+        Button("Italic","Toggle italic for selected text",()=>Apply((t,a,b)=>ToggleTypeface(t,a,b,TypefaceStyle.Italic)));
+        Button("Underline","Toggle underline for selected text",()=>Apply((t,a,b)=>{
             var spans = Spans<UnderlineSpan>(t,a,b);
             bool clear = Covers(t,spans,a,b);
             Rewrite(t,spans,a,b,x=>new UnderlineSpan());
             if (!clear) t.SetSpan(new UnderlineSpan(),a,b,SpanTypes.ExclusiveExclusive);
         }));
-        Button("字号","设置选区字号",()=>Menu("选择字号", new[]{10,12,14,16,18,20,24,28,32,40,48,64}
+        Button("Font size","Set font size for selected text",()=>Menu("Choose font size", new[]{10,12,14,16,18,20,24,28,32,40,48,64}
             .Select(size=>(size.ToString(),(Action)(()=>Apply((t,a,b)=>{
                 Rewrite(t,Spans<AbsoluteSizeSpan>(t,a,b),a,b,x=>new AbsoluteSizeSpan(x.Size,x.Dip));
                 Rewrite(t,Spans<RelativeSizeSpan>(t,a,b),a,b,x=>new RelativeSizeSpan(x.SizeChange));
                 t.SetSpan(new AbsoluteSizeSpan(size,true),a,b,SpanTypes.ExclusiveExclusive);
             })))).ToList()));
-        var colors = new (string Name,string Value)[] { ("黑色","#000000"),("灰色","#60646C"),("白色","#FFFFFF"),
-            ("红色","#C62828"),("橙色","#BF5700"),("绿色","#177245"),("蓝色","#1857B6"),("紫色","#713B9B") };
-        Button("颜色","设置选区文字颜色",()=>Menu("文字颜色",colors.Select(item=>(item.Name,(Action)(()=>Apply((t,a,b)=>{
+        var colors = new (string Name,string Value)[] { ("Black","#000000"),("Gray","#60646C"),("White","#FFFFFF"),
+            ("Red","#C62828"),("Orange","#BF5700"),("Green","#177245"),("Blue","#1857B6"),("Purple","#713B9B") };
+        Button("Color","Set color for selected text",()=>Menu("Text color",colors.Select(item=>(item.Name,(Action)(()=>Apply((t,a,b)=>{
             Rewrite(t,Spans<ForegroundColorSpan>(t,a,b),a,b,x=>new ForegroundColorSpan(new Color(x.ForegroundColor)));
             t.SetSpan(new ForegroundColorSpan(Color.ParseColor(item.Value)),a,b,SpanTypes.ExclusiveExclusive);
         })))).ToList()));
-        var alignments = new[]{("左对齐",Layout.Alignment.AlignNormal!),("居中",Layout.Alignment.AlignCenter!),("右对齐",Layout.Alignment.AlignOpposite!)};
-        Button("段落","设置段落对齐",()=>Menu("段落对齐",alignments.Select(item=>(item.Item1,(Action)(()=>Apply((t,a,b)=>{
+        var alignments = new[]{("Align left",Layout.Alignment.AlignNormal!),("Center",Layout.Alignment.AlignCenter!),("Align right",Layout.Alignment.AlignOpposite!)};
+        Button("Paragraph","Set paragraph alignment",()=>Menu("Paragraph alignment",alignments.Select(item=>(item.Item1,(Action)(()=>Apply((t,a,b)=>{
             Rewrite(t,Spans<AlignmentSpanStandard>(t,a,b),a,b,x=>new AlignmentSpanStandard(x.Alignment!), SpanTypes.Paragraph);
             t.SetSpan(new AlignmentSpanStandard(item.Item2),a,b,SpanTypes.Paragraph);
         },true)))).ToList()));
-        Button("插图","从设备插入图片",()=>{
+        Button("Insert image","Insert image from device",()=>{
             var pick = new Intent(Intent.ActionOpenDocument);
             pick.AddCategory(Intent.CategoryOpenable);
             pick.SetType("image/*");
             StartActivityForResult(pick,PickRichNoteImage);
         });
 
-        var dialog = new AlertDialog.Builder(this).SetTitle("编辑富文本注释")!.SetView(form)!
-            .SetNegativeButton("取消",(_,_)=>{})!.SetPositiveButton("保存",(_,_)=>{})!.Create()!;
+        var dialog = new AlertDialog.Builder(this).SetTitle("Edit Rich Text Note")!.SetView(form)!
+            .SetNegativeButton("Cancel",(_,_)=>{})!.SetPositiveButton("Save",(_,_)=>{})!.Create()!;
         Action<byte[]> sink = bytes => {
             int length = edit.EditableText!.Length();
             edit.SetSelection(Math.Min(savedStart,length), Math.Min(savedEnd,length));
@@ -129,7 +129,7 @@ public sealed partial class MainActivity
                 }
                 dialog.Dismiss();
             }
-            catch (Exception ex) { Message("注释保存失败",ex.Message); }
+            catch (Exception ex) { Message("Could not save note",ex.Message); }
         };
     }
 
@@ -180,21 +180,21 @@ public sealed partial class MainActivity
         if (sink == null) return;
         try
         {
-            using var stream = ContentResolver!.OpenInputStream(uri) ?? throw new IOException("无法打开图片。");
+            using var stream = ContentResolver!.OpenInputStream(uri) ?? throw new IOException("Could not open the image.");
             using var bytes = new MemoryStream();
             byte[] buffer = new byte[65536];
             int n;
             while ((n = await stream.ReadAsync(buffer)) > 0)
             {
-                if(bytes.Length + n > 16 * 1024 * 1024) throw new IOException("单张注释图片最大为 16 MiB。");
+                if(bytes.Length + n > 16 * 1024 * 1024) throw new IOException("Each image in a note must be 16 MiB or smaller.");
                 await bytes.WriteAsync(buffer.AsMemory(0,n));
             }
             var data = bytes.ToArray();
-            if(data.Length<8) throw new InvalidDataException("图片内容不完整。");
+            if(data.Length<8) throw new InvalidDataException("The image file is incomplete.");
             if (!IsNoteImageFormat(data)) data = await Task.Run(()=>AsNotePng(data));
             if (sink == insertNoteImage) sink(data);
         }
-        catch(Exception ex) { Message("插图失败",ex.Message); }
+        catch(Exception ex) { Message("Could not insert image",ex.Message); }
     }
 
     private static bool IsNoteImageFormat(byte[] d) =>
@@ -207,13 +207,13 @@ public sealed partial class MainActivity
     {
         using var bounds = new BitmapFactory.Options { InJustDecodeBounds = true };
         BitmapFactory.DecodeByteArray(raw,0,raw.Length,bounds);
-        if(bounds.OutWidth<=0 || bounds.OutHeight<=0) throw new InvalidDataException("设备无法解码这张图片。");
+        if(bounds.OutWidth<=0 || bounds.OutHeight<=0) throw new InvalidDataException("This device could not decode the image.");
         int sample=1;
         while(Math.Max(bounds.OutWidth,bounds.OutHeight)/sample>2048) sample*=2;
         using var options = new BitmapFactory.Options { InSampleSize = sample };
-        using var bitmap=BitmapFactory.DecodeByteArray(raw,0,raw.Length,options) ?? throw new IOException("图片解码失败。");
+        using var bitmap=BitmapFactory.DecodeByteArray(raw,0,raw.Length,options) ?? throw new IOException("Could not decode the image.");
         using var png=new MemoryStream();
-        if(!bitmap.Compress(Bitmap.CompressFormat.Png!,100,png)) throw new IOException("无法编码 PNG。");
+        if(!bitmap.Compress(Bitmap.CompressFormat.Png!,100,png)) throw new IOException("Could not encode the image as PNG.");
         return png.ToArray();
     }
 }

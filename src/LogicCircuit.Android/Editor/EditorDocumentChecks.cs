@@ -55,7 +55,7 @@ internal static class EditorDocumentChecks
         bool created = false;
         try
         {
-            var doc = CircuitDocument.New("存档往返");
+            var doc = CircuitDocument.New("Document round-trip");
             var sheet = doc.ActiveSheet;
             var button = sheet.Add("Button", new(1,2), "A");
             var probe = sheet.Add("Probe", new(9,2), "Q");
@@ -69,29 +69,29 @@ internal static class EditorDocumentChecks
             }
             var opened = EditorDocumentIo.Load(resolver, uri);
             if (opened.ActiveSheet.Wires.Single().B != Pin(probe))
-                throw new InvalidDataException("首次保存的导线端点不正确");
+                throw new InvalidDataException("The first save changed the wire endpoint.");
 
             // Exercise the mutation used by a committed touch drag, including the attached wire.
             var edited = opened.ActiveSheet;
             var destination = new GridPoint(15,6);
             edited.Move(probe.Id, destination);
-            opened.SetProjectProperty("Note", "已移动");
+            opened.SetProjectProperty("Note", "Moved");
             using (var updated = EditorDocumentIo.Snapshot(opened))
                 EditorDocumentIo.Write(resolver, uri, updated);
             var reopened = EditorDocumentIo.Load(resolver, uri);
             var actual = reopened.ActiveSheet;
             var actualProbe = actual.Elements.Single(e => e.Id == probe.Id);
             var line = actual.Wires.Single();
-            if (reopened.GetProperty("Note") != "已移动" || actual.Id != sheet.Id || actualProbe.Position != destination ||
+            if (reopened.GetProperty("Note") != "Moved" || actual.Id != sheet.Id || actualProbe.Position != destination ||
                 line.Id != wire.Id || line.A != Pin(button) || line.B != Pin(actualProbe) || line.B == Pin(probe))
-                throw new InvalidDataException("重开后工程、元件或连接不一致");
+                throw new InvalidDataException("Reopening changed the project, component position, or wire connections.");
             var sim = new CircuitSimulation(reopened, actual.Id);
             if (!sim.IsValid || sim.ReadSymbol(probe.Id) != "0" || !sim.ToggleInput(button.Id) || sim.ReadSymbol(probe.Id) != "1")
-                throw new InvalidDataException(sim.Error ?? "重开后的导线未传递输入变化");
+                throw new InvalidDataException(sim.Error ?? "The reopened wire did not carry the input change to the probe.");
             sim.Stop();
-            return "PASS · 工作台文件往返（content URI）：打开、移动已连线元件、覆盖、重开、仿真";
+            return "PASS · Android document round-trip via content URI (open, move a connected component, overwrite, reopen, simulate)";
         }
-        catch (Exception ex) { return "FAIL · 工作台文件往返：" + ex.Message; }
+        catch (Exception ex) { return "FAIL · Android document round-trip via content URI · " + ex.Message; }
         finally { if (created) resolver.Delete(uri, null, null); }
     }
 }

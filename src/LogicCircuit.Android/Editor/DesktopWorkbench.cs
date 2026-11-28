@@ -13,6 +13,8 @@ namespace LogicCircuit.AndroidPilot;
 
 public sealed partial class MainActivity
 {
+    private static readonly string[] DesktopHeadings = ["File", "Edit", "Circuit", "Tools", "Help"];
+    private readonly Dictionary<string, TextView> menuHeadings = new();
     private LinearLayout workspace = null!;
     private FrameLayout projectPanel = null!;
     private View divider = null!, progress = null!;
@@ -34,11 +36,19 @@ public sealed partial class MainActivity
         var menuBar = new HorizontalScrollView(this) { FillViewport = true, Tag = "desktop-menu-bar" };
         menuBar.SetPadding(Dp(2), 0, 0, 0);
         var menuItems = new LinearLayout(this) { Orientation = Orientation.Horizontal };
-        foreach (var heading in new[] { "File", "Edit", "Circuit", "Tools", "Help" })
+        foreach (var heading in DesktopHeadings)
         {
             var item = ChromeLabel(heading, heading);
             item.SetMinWidth(Dp(48));
+            var states = new StateListDrawable();
+            var highlight = Rectangle(Color.Rgb(204,232,255), Color.Rgb(0,120,215));
+            states.AddState([global::Android.Resource.Attribute.StateSelected], new InsetDrawable(highlight, 0, Dp(4), 0, Dp(4)));
+            states.AddState([global::Android.Resource.Attribute.StateFocused], Rectangle(Color.Rgb(230,243,255), Color.Rgb(102,167,215)));
+            states.AddState([], new ColorDrawable(Color.White));
+            item.Background = new RippleDrawable(ColorStateList.ValueOf(Color.Argb(40,0,120,215)), states, null);
             item.Click += (_, _) => { if (!busy) ShowDesktopMenu(item, heading); };
+            if (heading == "Tools") item.LongClick += (_, e) => { e.Handled = true; ShowAndroidTools(); };
+            menuHeadings[heading] = item;
             menuItems.AddView(item, new LinearLayout.LayoutParams(-2, -1));
         }
         menuBar.AddView(menuItems, new FrameLayout.LayoutParams(-2, -1));
@@ -87,11 +97,24 @@ public sealed partial class MainActivity
         veil.SetGravity(GravityFlags.Center);
         veil.SetBackgroundColor(Color.Argb(220, 249, 249, 249));
         veil.AddView(new ProgressBar(this), new LinearLayout.LayoutParams(Dp(34), Dp(34)));
-        veil.AddView(Label("正在处理文件…", 14, Ink));
+        veil.AddView(Label("Processing file…", 14, Ink));
         veil.Visibility = ViewStates.Gone;
         progress = veil;
         frame.AddView(veil, new FrameLayout.LayoutParams(-1, -1));
         SetContentView(frame);
+    }
+
+    private void ShowDesktopMenuByHeading(string heading)
+    {
+        if (busy || !menuHeadings.TryGetValue(heading, out var item)) return;
+        using var bounds = new Rect(0, 0, item.Width, item.Height);
+        item.RequestRectangleOnScreen(bounds, true);
+        ShowDesktopMenu(item, heading);
+    }
+
+    private static void SetDesktopMenuHighlight(View? anchor, bool selected)
+    {
+        if (anchor != null) anchor.Selected = selected;
     }
 
     private TextView ChromeLabel(string text, string description)

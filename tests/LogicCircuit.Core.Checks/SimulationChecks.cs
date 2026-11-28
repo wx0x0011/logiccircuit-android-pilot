@@ -12,6 +12,7 @@ internal static class SimulationChecks {
         CheckTristate();
         CheckFeedback();
         CheckHierarchy();
+        CheckConnectedProbes();
         CheckCompositeDisplay();
         CheckRuntimeMemory();
         CheckOutputInversion();
@@ -99,6 +100,28 @@ internal static class SimulationChecks {
         sim.Tick();
         sim.Stop();
         Check(!sim.SoundActive,"Sound continued after stopping the simulation");
+    }
+
+    private static void CheckConnectedProbes() {
+        var doc = CircuitDocument.New();
+        var top = doc.ActiveSheet;
+        var child = doc.AddSheet("Leaf");
+        var source = child.Add("Button",new(1,2));
+        var probe = child.Add("Probe",new(12,2),"Signal");
+        child.AddWire(Pin(source),Pin(probe));
+        child.Add("Probe",new(12,8),"Unconnected");
+        top.AddSubcircuit(child.Id,new(4,4));
+        top.AddSubcircuit(child.Id,new(20,4));
+        var run = new CircuitSimulation(doc,top.Id);
+        Check(run.IsValid,run.Error ?? "Failed to start probe test");
+        var probes = run.ConnectedProbes;
+        Check(probes.Count==2 && probes[0].Label!=probes[1].Label,"Probe instances or connectivity lost");
+        var firstInstance = run.RootInstance.Children[0];
+        run.SelectInstance(firstInstance);
+        run.ToggleInput(source.Id);
+        run.SelectInstance(run.RootInstance);
+        Check(run.ReadSymbol(probes[0].RuntimeId)=="1" && run.ReadSymbol(probes[1].RuntimeId)=="0",
+            "Scope samples should follow each instance independently of the visible sheet");
     }
 
     private static void CheckCompositeDisplay() {

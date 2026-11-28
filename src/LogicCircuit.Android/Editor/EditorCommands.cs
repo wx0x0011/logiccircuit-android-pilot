@@ -11,43 +11,43 @@ public sealed partial class MainActivity
     private string? clipboard;
     private bool pasting;
 
-    private void ExamplesMenu() => Menu("示例电路",new (string,Action)[]{
-        ("半加器",()=>RequestReplace("example")),("数字时钟",()=>RequestReplace("digital-clock")),
-        ("整数计算器",()=>RequestReplace("integer-calculator"))});
+    private void ExamplesMenu() => Menu("Examples",new (string,Action)[]{
+        ("Half Adder",()=>RequestReplace("example")),("Digital Clock",()=>RequestReplace("digital-clock")),
+        ("Integer Calculator",()=>RequestReplace("integer-calculator"))});
 
     private void SelectionMenu()
     {
         if(busy||simulation!=null)return;
         var actions=new List<(string,Action)> {
-            ("矩形框选",()=>SetTool(CanvasTool.Marquee)),
-            ("全选当前图",()=>{SetTool(CanvasTool.Select);canvas.SetSelection(
+            ("Rectangle Selection",()=>SetTool(CanvasTool.Marquee)),
+            ("Select All in Current Circuit",()=>{SetTool(CanvasTool.Select);canvas.SetSelection(
                 Sheet.Elements.Select(s=>s.Id).Concat(Sheet.Wires.Select(w=>w.Id)));RefreshControls();})
         };
         var ids=canvas.SelectedIds.ToArray();
         if(ids.Length>0)
         {
-            actions.Add(("复制所选",()=>CopySelected(false)));
-            actions.Add(("剪切所选",()=>CopySelected(true)));
-            actions.Add(("旋转所选元件 90°",()=>Edit(()=>{
+            actions.Add(("Copy Selection",()=>CopySelected(false)));
+            actions.Add(("Cut Selection",()=>CopySelected(true)));
+            actions.Add(("Rotate Selected Components 90°",()=>Edit(()=>{
                 foreach(var e in Sheet.Elements.Where(e=>ids.Contains(e.Id)).ToArray()) Sheet.Rotate(e.Id);
             })));
-            actions.Add(("删除所选",DeleteSelection));
-            actions.Add(("取消选择",()=>{canvas.SetSelection(Array.Empty<Guid>());SetTool(CanvasTool.Select);}));
+            actions.Add(("Delete Selection",DeleteSelection));
+            actions.Add(("Clear Selection",()=>{canvas.SetSelection(Array.Empty<Guid>());SetTool(CanvasTool.Select);}));
         }
-        if(clipboard!=null) actions.Add(("粘贴到网格…",PasteAtPoint));
-        Menu("选择与编辑",actions);
+        if(clipboard!=null) actions.Add(("Paste on Grid…",PasteAtPoint));
+        Menu("Selection and Editing",actions);
     }
 
     private void BusInput(Guid id,string label,int width)
     {
         var sim=simulation!;
         var box=Form();
-        var edit=Input(box,$"{width} 位输入（十进制、0x 十六进制或 0b 二进制）",sim.ReadSymbol(id));
+        var edit=Input(box,$"{width}-bit input (decimal, 0x hexadecimal, or 0b binary)",sim.ReadSymbol(id));
         FormDialog(label,box,()=>{
             string text=(edit.Text??"").Trim();
             uint value=text.StartsWith("0x",StringComparison.OrdinalIgnoreCase)?Convert.ToUInt32(text[2..],16):
                 text.StartsWith("0b",StringComparison.OrdinalIgnoreCase)?Convert.ToUInt32(text[2..],2):uint.Parse(text);
-            if(width<32 && value>=(1u<<width))throw new ArgumentException("输入值超出位宽。");
+            if(width<32 && value>=(1u<<width))throw new ArgumentException("The input value exceeds the bit width.");
             if(!ReferenceEquals(simulation,sim))return;
             sim.SetInput(id,value);SignalsChanged();
         });
@@ -56,23 +56,23 @@ public sealed partial class MainActivity
     private void ProjectProperties()
     {
         var box=Form();
-        var name=Input(box,"项目名称",document.Name);
-        var note=Input(box,"说明",document.GetProperty("Note"),true);
-        var frequency=Input(box,"时钟频率（Hz）",ClockFrequency.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var name=Input(box,"Name:",document.Name);
+        var note=Input(box,"Description:",document.GetProperty("Note"),true);
+        var frequency=Input(box,"Clock frequency (Hz)",ClockFrequency.ToString(System.Globalization.CultureInfo.InvariantCulture));
         var sheets=document.Sheets.ToArray();
-        box.AddView(Label("启动电路图",13,Muted));
+        box.AddView(Label("Startup:",13,Muted));
         var selector=new Spinner(this);
-        var options=new[]{"使用当前电路图"}.Concat(sheets.Select(s=>s.Name)).ToList();
+        var options=new[]{"Current logical circuit"}.Concat(sheets.Select(s=>s.Name)).ToList();
         var adapter=new ArrayAdapter<string>(this,global::Android.Resource.Layout.SimpleSpinnerItem,options);
         adapter.SetDropDownViewResource(global::Android.Resource.Layout.SimpleSpinnerDropDownItem);
         selector.Adapter=adapter;
         Guid.TryParse(document.GetProperty("StartupCircuitId"),out var startup);
         selector.SetSelection(1+Array.FindIndex(sheets,s=>s.Id==startup));
         box.AddView(selector);
-        FormDialog("项目属性",box,()=>{
+        FormDialog("Project",box,()=>{
             string nm=(name.Text??"").Trim();
-            if(nm.Length==0)throw new ArgumentException("请输入名称。");
-            if(!int.TryParse(frequency.Text,out var hz)|| hz<1 || hz>50)throw new ArgumentException("频率须为 1–50 Hz。");
+            if(nm.Length==0)throw new ArgumentException("Enter a name.");
+            if(!int.TryParse(frequency.Text,out var hz)|| hz<1 || hz>50)throw new ArgumentException("Enter a frequency from 1 to 50 Hz.");
             Edit(()=>{
                 document.Name=nm;
                 document.SetProjectProperty("Note",note.Text??"");
@@ -86,20 +86,20 @@ public sealed partial class MainActivity
     private void SheetProperties()
     {
         var box=Form();
-        var name=Input(box,"电路图名称",Sheet.Name);
-        var notation=Input(box,"符号标注",Sheet.GetProperty("Notation"));
-        var category=Input(box,"元件库分类",Sheet.GetProperty("Category"));
-        box.AddView(Label("子电路符号形状",13,Muted));
+        var name=Input(box,"Name:",Sheet.Name);
+        var notation=Input(box,"Notation:",Sheet.GetProperty("Notation"));
+        var category=Input(box,"Category:",Sheet.GetProperty("Category"));
+        box.AddView(Label("Symbol shape:",13,Muted));
         var shapes=new[]{"Rectangular","Display","Mux","Demux","Alu","FlipFlop"};
         var shape=new Spinner(this);
-        var labels=new[]{"矩形","内嵌显示","多路选择器","解复用器","算术逻辑单元","触发器"};
+        var labels=new[]{"Rectangular","Display","Multiplexer","Demultiplexer","ALU","Flip-flop"};
         var shapeAdapter=new ArrayAdapter<string>(this,global::Android.Resource.Layout.SimpleSpinnerItem,labels);
         shapeAdapter.SetDropDownViewResource(global::Android.Resource.Layout.SimpleSpinnerDropDownItem);
         shape.Adapter=shapeAdapter;shape.SetSelection(Math.Max(0,Array.IndexOf(shapes,Sheet.GetProperty("CircuitShape","Rectangular"))));box.AddView(shape);
-        var note=Input(box,"说明",Sheet.GetProperty("Note"),true);
-        FormDialog("电路图属性",box,()=>{
+        var note=Input(box,"Description:",Sheet.GetProperty("Note"),true);
+        FormDialog("Logical Circuit",box,()=>{
             string nm=(name.Text??"").Trim();
-            if(nm.Length==0)throw new ArgumentException("请输入名称。");
+            if(nm.Length==0)throw new ArgumentException("Enter a name.");
             Edit(()=>{
                 document.RenameSheet(Sheet.Id,nm);
                 Sheet.SetSheetProperty("Notation",notation.Text??"");Sheet.SetSheetProperty("Category",category.Text??"");
@@ -111,9 +111,9 @@ public sealed partial class MainActivity
 
     private void SearchDialog()
     {
-        var box=Form();var input=Input(box,"元件名称、类型或电路图名称","");
+        var box=Form();var input=Input(box,"Find what:","");
         var list=new ListView(this);box.AddView(list,new LinearLayout.LayoutParams(-1,Dp(260)));
-        var dialog=new AlertDialog.Builder(this).SetTitle("查找")!.SetView(box)!.SetNegativeButton("关闭",(_,_)=>{})!.Create()!;
+        var dialog=new AlertDialog.Builder(this).SetTitle("Find circuit")!.SetView(box)!.SetNegativeButton("Close",(_,_)=>{})!.Create()!;
         var hits=new List<(CircuitSheet Sheet,Guid? Id,string Title)>();
         void Find()
         {
@@ -122,7 +122,7 @@ public sealed partial class MainActivity
             bool Matches(string s)=>s.Contains(q,StringComparison.OrdinalIgnoreCase);
             foreach(var sheet in document.Sheets.OrderBy(s=>s.Id==Sheet.Id?0:1))
             {
-                if(Matches(sheet.Name))hits.Add((sheet,null,sheet.Name+"  ·  电路图"));
+                if(Matches(sheet.Name))hits.Add((sheet,null,sheet.Name+"  ·  Logical circuit"));
                 if(q.Length>0)
                     foreach(var e in sheet.Elements)
                     {

@@ -13,7 +13,7 @@ public sealed partial class CircuitSimulation {
         if (part.InternalPin) return;
         switch (element.Kind) {
         case "Unknown":
-            throw new InvalidDataException($"无法模拟元件 {element.Label} ({element.DefinitionId})。");
+            throw new InvalidDataException($"Cannot simulate component '{element.Label}' ({element.DefinitionId}).");
         case "Sound":
             soundInputs.Add(part.Ports.Single().Bus.Bits[0]);
             return;
@@ -29,7 +29,7 @@ public sealed partial class CircuitSimulation {
         case "Memory": case "GraphicsArray":
             if (element.Kind == "Memory" && element.Flag("Writable") && element.Get("OnStart") is "Data" or "3" &&
                 !persistentDefinitions.Add(element.DefinitionId))
-                throw new InvalidDataException("持久化 RAM 不能在同一次仿真中实例化多次。");
+                throw new InvalidDataException("A simulation can contain only one instance of each persistent RAM component.");
             part.Memory = new DeviceMemory(element);
             part.MemoryFunction = new MemoryFunction(state,part);
             state.MarkUpdated(part.MemoryFunction);
@@ -57,7 +57,7 @@ public sealed partial class CircuitSimulation {
             ("Xor",false) => FunctionXor.Create(state,input,result),
             ("Not",_) or ("Or",_) or ("And",true) or ("Xor",true) =>
                 new GateFunction(state,input,result,element.Kind,element.Inverted),
-            _ => throw new InvalidDataException($"无法模拟元件 {element.Kind}。")
+            _ => throw new InvalidDataException($"Cannot simulate component type '{element.Kind}'.")
         };
         state.MarkUpdated(function);
     }
@@ -115,7 +115,7 @@ public sealed partial class CircuitSimulation {
             input = Find(part,"DataIn"); write = Find(part,"Write");
             outputWidth = Find(part,"DataOut").Length; secondWidth = Find(part,"DataOut2").Length;
             if (address.Length == 0 || outputWidth == 0)
-                throw new InvalidDataException($"无法解析存储器 {part.Element.Label} 的地址或数据端口。");
+                throw new InvalidDataException($"Cannot resolve the address or data ports of memory '{part.Element.Label}'.");
             memory = part.Memory!;
         }
         private static int[] Find(Part part,string name) {

@@ -65,9 +65,9 @@ public sealed partial class CircuitSimulation {
                     int bus = positions.Find(endpoint);
                     int width = Widths.GetValueOrDefault(bus);
                     if (pin.BitWidth < 0 || pin.BitWidth > 32)
-                        throw new InvalidDataException($"电路 {Name} 的引脚 {pin.Name} 位宽不受支持。");
+                        throw new InvalidDataException($"Pin '{pin.Name}' in circuit '{Name}' has an unsupported bit width of {pin.BitWidth}.");
                     if (width != 0 && pin.BitWidth != 0 && width != pin.BitWidth)
-                        throw new InvalidDataException($"{Name}: {element.Label} 引脚 {pin.Name} 的 {pin.BitWidth} 位与导线的 {width} 位不匹配。");
+                        throw new InvalidDataException($"In circuit '{Name}', pin '{pin.Name}' of '{element.Label}' has a width of {pin.BitWidth} bits but the wire has a width of {width} bits.");
                     Widths[bus] = Math.Max(width,pin.BitWidth);
                     pins.Add(new PinPlan(pin,bus));
                 }
@@ -91,7 +91,7 @@ public sealed partial class CircuitSimulation {
         }
 
         public void Build(Guid id) {
-            var sheet=document.FindSheet(id) ?? throw new InvalidDataException($"找不到电路 {id}。");
+            var sheet=document.FindSheet(id) ?? throw new InvalidDataException($"Circuit {id} was not found.");
             simulation.RootInstance=new Instance(sheet,null,null);
             Expand(simulation.RootInstance);
             simulation.SelectInstance(simulation.RootInstance);
@@ -119,8 +119,8 @@ public sealed partial class CircuitSimulation {
             var shared = new List<(int[] Private, int Public)>();
             foreach (var pair in drivers.Where(d => d.Value.Count > 1)) {
                 if (pair.Value.Any(d => !d.Part.Tristate))
-                    throw new InvalidDataException("同一导线连接了多个非三态输出：" +
-                        string.Join("、",pair.Value.Select(d => d.Part.Element.Label).Distinct()));
+                    throw new InvalidDataException("Multiple outputs drive the same wire, and at least one cannot enter the high-impedance state. Connected outputs: " +
+                        string.Join(", ",pair.Value.Select(d => d.Part.Element.Label).Distinct()));
                 var inputs = new List<int>();
                 foreach (var driver in pair.Value) {
                     int index = state.ReserveState();
@@ -133,20 +133,21 @@ public sealed partial class CircuitSimulation {
             foreach (Part part in simulation.parts) simulation.Define(part, state, driven);
             foreach (var group in shared) _ = new FunctionTriStateGroup(state, group.Private, group.Public);
             state.EndDefinition();
+            simulation.BindProbeChannels(driven);
         }
 
         private Dictionary<Guid,Bus> Expand(Instance instance) {
             Guid id=instance.Sheet.Id;
             bool root=instance.Parent==null;
             if (active.Count >= 256 || !active.Add(id))
-                throw new InvalidDataException("子电路包含递归引用或层级过深。");
+                throw new InvalidDataException("The subcircuit hierarchy contains a recursive reference or is too deep.");
             if (!plans.TryGetValue(id, out var plan)) {
                 plans[id] = plan = new SheetPlan(instance.Sheet);
             }
             partCount += plan.Elements.Count;
             if (partCount > 200000 ||
                 (long)bits.Count + plan.Widths.Values.Sum(width => (long)Math.Max(1,width)) > 1000000)
-                throw new InvalidDataException("展开后的电路超过移动设备仿真容量。");
+                throw new InvalidDataException("The expanded circuit exceeds the mobile simulator's capacity.");
             var local = new Dictionary<int,Bus>();
             foreach (var pair in plan.Widths) {
                 int width = Math.Max(1, pair.Value);
@@ -169,16 +170,16 @@ public sealed partial class CircuitSimulation {
                 case "InputPin":
                 case "OutputPin":
                     part.InternalPin = !root;
-                    if (part.Ports.Length != 1) throw new InvalidDataException($"端口 {element.Label} 缺少引脚。");
+                    if (part.Ports.Length != 1) throw new InvalidDataException($"Port '{element.Label}' must have exactly one pin.");
                     boundary.Add(element.DefinitionId,part.Ports[0].Bus);
                     break;
                 case "Subcircuit":
-                    var childSheet=document.FindSheet(element.DefinitionId) ?? throw new InvalidDataException($"找不到子电路 {element.DefinitionId}。");
+                    var childSheet=document.FindSheet(element.DefinitionId) ?? throw new InvalidDataException($"Subcircuit {element.DefinitionId} was not found.");
                     part.Child=new Instance(childSheet,instance,element);
                     var child = Expand(part.Child);
                     foreach (Port port in part.Ports) {
                         if (port.Pin.PinId is not Guid pinId || !child.TryGetValue(pinId,out var inner))
-                            throw new InvalidDataException($"子电路 {element.Label} 的端口 {port.Pin.Name} 无法解析。");
+                            throw new InvalidDataException($"Cannot resolve port '{port.Pin.Name}' on subcircuit '{element.Label}'.");
                         JoinBuses(port.Bus, inner);
                     }
                     break;
@@ -188,7 +189,7 @@ public sealed partial class CircuitSimulation {
                         if (!narrow.Pin.Name.StartsWith("bit",StringComparison.OrdinalIgnoreCase) ||
                             !int.TryParse(narrow.Pin.Name.AsSpan(3), NumberStyles.None,CultureInfo.InvariantCulture,out int offset) ||
                             offset + narrow.Bus.Width > wide.Bus.Width)
-                            throw new InvalidDataException($"分线器 {element.Label} 的支线映射无效。");
+                            throw new InvalidDataException($"Splitter '{element.Label}' has an invalid branch mapping.");
                         for(int bit=0; bit<narrow.Bus.Width; bit++) bits.Join(wide.Bus.Bits[offset+bit],narrow.Bus.Bits[bit]);
                     }
                     break;
@@ -199,7 +200,7 @@ public sealed partial class CircuitSimulation {
         }
 
         private void JoinBuses(Bus a, Bus b) {
-            if (a.Width != b.Width) throw new InvalidDataException("子电路端口的内外位宽不同。");
+            if (a.Width != b.Width) throw new InvalidDataException("The internal and external bit widths of a subcircuit port must match.");
             for (int i=0;i<a.Width;i++) bits.Join(a.Bits[i],b.Bits[i]);
         }
     }

@@ -23,9 +23,9 @@ public sealed partial record CircuitNoteContent {
             XmlResolver=null,MaxCharactersInDocument=4*1024*1024 });
         var body=XElement.Load(reader,LoadOptions.PreserveWhitespace);
         if(body.Name.Namespace!=Wpf || body.Name.LocalName is not ("FlowDocument" or "Section"))
-            throw new InvalidDataException("笔记根元素必须是 WPF FlowDocument 或 Section。");
+            throw new InvalidDataException("The root element of a note must be a WPF FlowDocument or Section.");
         var elements=body.Descendants(Wpf+"Image").ToArray();
-        if(elements.Length!=images.Count) throw new InvalidDataException("笔记图片与占位符数量不一致。");
+        if(elements.Length!=images.Count) throw new InvalidDataException("The note must have one image for each image placeholder.");
         if(images.Count==0) {
             body.Name=Wpf+"FlowDocument";
             return body.ToString(SaveOptions.DisableFormatting);
@@ -41,7 +41,7 @@ public sealed partial record CircuitNoteContent {
             var extensions=new HashSet<string>(StringComparer.Ordinal);
             for(int i=0;i<images.Count;i++) {
                 byte[] data=images[i];
-                if(data.Length>16*1024*1024-total) throw new InvalidDataException("笔记中的图片总量超过 16 MiB。");
+                if(data.Length>16*1024*1024-total) throw new InvalidDataException("The images in this note exceed the 16 MiB limit.");
                 total+=data.Length;
                 var (ext,mime)=ImageType(data);
                 if(extensions.Add(ext)) types.Add(ContentType(ext,mime));
@@ -79,6 +79,6 @@ public sealed partial record CircuitNoteContent {
         if(b.StartsWith("BM"u8)) return ("bmp","image/bmp");
         if(b.Length>=4 && ((b[0]==73 && b[1]==73 && b[2]==42 && b[3]==0) ||
             (b[0]==77 && b[1]==77 && b[2]==0 && b[3]==42))) return ("tif","image/tiff");
-        throw new InvalidDataException("笔记图片需要 PNG、JPEG、GIF、BMP 或 TIFF 格式。");
+        throw new InvalidDataException("Note images must be PNG, JPEG, GIF, BMP, or TIFF files.");
     }
 }

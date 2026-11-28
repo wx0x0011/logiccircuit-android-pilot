@@ -32,6 +32,12 @@ Unmodified upstream resources included with the Android application
 - src/LogicCircuit.Android/Resources/raw/logic_sound.wav
   Source: Sources/LogicCircuit/Properties/default.wav
 
+The Android menu icons named lc_menu_*.png are raster adaptations of the
+16-unit WPF drawings in Sources/LogicCircuit/Icon at the pinned revision
+above. They were rendered from the original XAML at five Android densities.
+The command-to-icon assignments follow Sources/LogicCircuit/MainFrame.xaml.cs
+and Sources/LogicCircuit/Editor/Editor.cs.
+
 The Android half-adder example and PhonePeripherals regression fixture were
 constructed for this port.
 

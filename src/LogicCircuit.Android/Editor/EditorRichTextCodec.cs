@@ -57,7 +57,7 @@ internal static class RichNoteSpans {
             }
 
             void Walk(XElement e,Style parent,int depth) {
-                if (depth>128) throw new InvalidDataException("笔记内嵌标记过深。");
+                if (depth>128) throw new InvalidDataException("The note markup is nested too deeply.");
                 string name=e.Name.LocalName;
                 if (name=="Image") { AddImage(edit,state,text,imageData[e],e); return; }
                 if (name=="LineBreak") { AppendRun(text,"\n",parent); return; }
@@ -134,22 +134,22 @@ internal static class RichNoteSpans {
     }
 
     public static void InsertImage(EditText edit,byte[] bytes) {
-        if(bytes.Length==0 || bytes.Length>16*1024*1024) throw new InvalidDataException("图片文件为空或超过 16 MiB。");
+        if(bytes.Length==0 || bytes.Length>16*1024*1024) throw new InvalidDataException("The image file is empty or exceeds 16 MiB.");
         using var options = new BitmapFactory.Options { InJustDecodeBounds=true };
         BitmapFactory.DecodeByteArray(bytes,0,bytes.Length,options)?.Dispose();
-        if(options.OutWidth<=0 || options.OutHeight<=0) throw new InvalidDataException("无法解码所选图片。");
+        if(options.OutWidth<=0 || options.OutHeight<=0) throw new InvalidDataException("Could not decode the selected image.");
         if(!(bytes.AsSpan().StartsWith(new byte[]{137,80,78,71,13,10,26,10}) ||
              bytes.AsSpan().StartsWith(new byte[]{255,216,255}))) {
             options.InJustDecodeBounds=false;
             options.InSampleSize=Sample(options.OutWidth,options.OutHeight,4_000_000);
-            using var bitmap=BitmapFactory.DecodeByteArray(bytes,0,bytes.Length,options) ?? throw new InvalidDataException("无法转换图片。");
+            using var bitmap=BitmapFactory.DecodeByteArray(bytes,0,bytes.Length,options) ?? throw new InvalidDataException("Could not convert the image.");
             using var stream=new MemoryStream();
             if(!bitmap.Compress(Bitmap.CompressFormat.Png!,100,stream) || stream.Length>16*1024*1024)
-                throw new InvalidDataException("转换后图片超过笔记容量。");
+                throw new InvalidDataException("The converted image exceeds the size limit for notes.");
             bytes=stream.ToArray();
         }
         var state=Documents.GetOrCreateValue(edit);
-        var editable=edit.EditableText ?? throw new InvalidOperationException("笔记尚未打开。");
+        var editable=edit.EditableText ?? throw new InvalidOperationException("The note is not open.");
         int start=Math.Clamp(Math.Min(edit.SelectionStart,edit.SelectionEnd),0,editable.Length());
         int end=Math.Clamp(Math.Max(edit.SelectionStart,edit.SelectionEnd),start,editable.Length());
         using var addition=new SpannableStringBuilder();
@@ -195,7 +195,7 @@ internal static class RichNoteSpans {
     private static string Hex(int argb) => "#" + unchecked((uint)argb).ToString("X8",CultureInfo.InvariantCulture);
 
     private static List<XElement> Paragraphs(EditText edit,DocumentState state) {
-        var text=edit.EditableText ?? throw new InvalidOperationException("笔记尚未打开。");
+        var text=edit.EditableText ?? throw new InvalidOperationException("The note is not open.");
         string value=text.ToString() ?? "";
         var result=new List<XElement>();
         // Selection markers, composing regions and spellcheck spans must not fragment saved XAML runs.
@@ -315,33 +315,35 @@ internal static class RichNoteSpans {
         if(!icon.Compress(Bitmap.CompressFormat.Png!,100,encoded)) throw new InvalidDataException("PNG generation failed.");
         byte[] png=encoded.ToArray();
         var first=new XElement(Wpf+"Paragraph",new XAttribute("Margin","3"),
-            new XElement(Wpf+"Bold","第一段"),new XElement(Wpf+"LineBreak"),new XElement(Wpf+"Italic","abc"));
+            new XElement(Wpf+"Bold","First paragraph"),new XElement(Wpf+"LineBreak"),new XElement(Wpf+"Italic","10 µA"));
         var second=new XElement(Wpf+"Paragraph",new XAttribute("TextAlignment","Center"),
             new XElement(Wpf+"InlineUIContainer",new XElement(Wpf+"Image",new XAttribute("Width","12"))),
-            new XElement(Wpf+"Run","原图"));
+            new XElement(Wpf+"Run","Original image"));
         string initial=new XElement(Wpf+"FlowDocument",first,second).ToString(SaveOptions.DisableFormatting);
         using var edit=new EditText(context);
         Load(edit,new CircuitNoteContent("",new[]{png}) { Markup=initial });
         if(Save(edit)!=initial || Images(edit).Count!=1) throw new InvalidDataException("Unedited markup or image order changed.");
         var text=edit.EditableText!;
         int end=text.Length();
-        using(var added=new Java.Lang.String("学生")) text.Replace(end,end,added,0,2);
-        Add(text,new UnderlineSpan(),end,end+2);
-        Add(text,new AbsoluteSizeSpan(24,true),end,end+2);
-        Add(text,new ForegroundColorSpan(Color.Blue),end,end+2);
-        edit.SetSelection(end+2);
+        const string addedText="Student";
+        int selectionEnd=end+addedText.Length;
+        using(var added=new Java.Lang.String(addedText)) text.Replace(end,end,added,0,addedText.Length);
+        Add(text,new UnderlineSpan(),end,selectionEnd);
+        Add(text,new AbsoluteSizeSpan(24,true),end,selectionEnd);
+        Add(text,new ForegroundColorSpan(Color.Blue),end,selectionEnd);
+        edit.SetSelection(selectionEnd);
         InsertImage(edit,png);
         string saved=Save(edit);
         var xml=XElement.Parse(saved,LoadOptions.PreserveWhitespace);
         if(!XNode.DeepEquals(xml.Element(Wpf+"Paragraph"),first) || xml.Descendants(Wpf+"Image").Count()!=2 ||
-            !xml.Descendants(Wpf+"Run").Any(e=>e.Value=="学生" && (string?)e.Attribute("TextDecorations")=="Underline" &&
+            !xml.Descendants(Wpf+"Run").Any(e=>e.Value==addedText && (string?)e.Attribute("TextDecorations")=="Underline" &&
                 (string?)e.Attribute("FontSize")=="24" && (string?)e.Attribute("Foreground")=="#FF0000FF"))
             throw new InvalidDataException("Partial rich-text editing lost paragraph, selected style or image.");
         var doc=CircuitDocument.New();
         var note=doc.ActiveSheet.Add("TextNote",new(0,0));
         doc.ActiveSheet.SetProperty(note.Id,"Note",CircuitNoteContent.Encode(saved,Images(edit)));
         var restored=note.NoteContent();
-        if(restored.Images.Count!=2 || restored.Images.Any(data=>!data.SequenceEqual(png)) || !restored.Text.Contains("学生"))
+        if(restored.Images.Count!=2 || restored.Images.Any(data=>!data.SequenceEqual(png)) || !restored.Text.Contains(addedText))
             throw new InvalidDataException("Desktop rich-note package failed to round-trip.");
     }
 }

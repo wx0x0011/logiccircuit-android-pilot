@@ -73,7 +73,7 @@ public sealed partial class CircuitElement {
             }
             return FromMarkup(body,Media);
         } catch(Exception ex) when(ex is InvalidDataException or IOException or FormatException or XmlException or ArgumentException) {
-            return new(package?"[无法读取的富文本笔记]":"[无法读取的笔记标记]",Array.Empty<byte[]>());
+            return new(package?"[Unreadable rich text note]":"[Unreadable note markup]",Array.Empty<byte[]>());
         }
     }
 

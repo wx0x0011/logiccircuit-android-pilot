@@ -24,19 +24,21 @@ public sealed partial class MainActivity {
         CircuitDocument library;
         try {
             library = await Task.Run(()=>{
-                using var file = ContentResolver!.OpenInputStream(uri) ?? throw new IOException("无法读取工程文件。");
+                using var file = ContentResolver!.OpenInputStream(uri) ?? throw new IOException("Could not read the selected project.");
                 return CircuitDocument.Load(file);
             });
         } catch (Exception ex) {
-            if (!IsDestroyed) Message("无法打开元件库工程",ex.Message);
+            if (!IsDestroyed) Message("Could not open source project",ex.Message);
             return;
         } finally { if (!IsDestroyed) Busy(false); }
         if (IsDestroyed) return;
         var choices = library.Sheets.OrderBy(sheet=>sheet.Name,StringComparer.CurrentCultureIgnoreCase).ToArray();
-        new AlertDialog.Builder(this).SetTitle("从「"+library.Name+"」导入电路图")!
+        var source = Label("Project: " + library.Name, 14, Ink);
+        source.SetPadding(Dp(24), Dp(8), Dp(24), Dp(8));
+        new AlertDialog.Builder(this).SetTitle("Import")!.SetView(source)!
             .SetItems(choices.Select(sheet=>sheet.Name).ToArray(),(_,choice)=>{
                 if ((uint)choice.Which < choices.Length) _=ImportSubcircuit(library,choices[choice.Which].Id);
-            })!.SetNegativeButton("取消",(_,_)=>{})!.Show();
+            })!.SetNegativeButton("Cancel",(_,_)=>{})!.Show();
     }
 
     private async Task ImportSubcircuit(CircuitDocument library,Guid sheetId) {
@@ -48,13 +50,13 @@ public sealed partial class MainActivity {
             var target=document;
             imported=await Task.Run(()=>target.WithImportedSheet(library,sheetId,out rootId));
         } catch (Exception ex) {
-            if (!IsDestroyed) Message("未能导入电路图",ex.Message);
+            if (!IsDestroyed) Message("Could not import circuit",ex.Message);
             return;
         } finally { if (!IsDestroyed) Busy(false); }
         if (IsDestroyed) return;
         // A single edit owns every imported dependency and keeps the destination's current sheet open.
         Edit(()=>document=imported);
         if (ReferenceEquals(document,imported))
-            Notify("已导入 "+imported.FindSheet(rootId)!.Name+"。可从「＋ 元件 → 子电路」放置。");
+            Notify("Imported "+imported.FindSheet(rootId)!.Name+". Drag it from the Project panel onto the drawing.");
     }
 }

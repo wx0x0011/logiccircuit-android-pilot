@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false">
+        <color android:color="#F0F0F0" />
+    </item>
+    <item android:state_pressed="true">
+        <color android:color="#BCD8ED" />
+    </item>
+    <item android:state_selected="true">
+        <color android:color="#D3E8F8" />
+    </item>
+    <item android:state_focused="true">
+        <color android:color="#D3E8F8" />
+    </item>
+    <item android:state_hovered="true">
+        <color android:color="#D3E8F8" />
+    </item>
+    <item>
+        <color android:color="#F0F0F0" />
+    </item>
+</selector>

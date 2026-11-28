@@ -1,74 +1,90 @@
-# Android 移植验证
+# Android port validation
 
-## 0.2.5 紧凑工作区
+## 0.2.7 – English interface
 
-在编辑器中点 **Project** 收起侧栏，点图纸名旁的 **Project ›** 恢复。上电后同一入口显示 **Running Circuit** 或 **Running Circuit ›**。检查时应分别验证侧栏显示和隐藏、菜单可达、图纸切换，以及未保存标记在编辑和撤销后更新。
+The workbench, component and wire properties, file and import dialogs, instruments, rich-text editor, script console and on-device checks use English. New examples and documents use English defaults. Project names, component labels, notes and scripts read from an existing project remain user content. The first on-device check examines the editor's configured language and resolves Android's own Cancel resource.
 
-使用 Android Studio 的 layoutlib 在开发机测量与产品相同参数的原生菜单和布局控件。360×800dp 竖屏和 800×360dp 横屏中，菜单均占 42dp，扣除 40dp 底栏后，工作区分别获得 718dp 和 278dp。相同尺寸下比旧布局多 48dp。窗口宽 240dp、字号放大到 2 倍时，菜单可以横向滚动到末尾，完整显示 Help。本轮未在红魔真机上操作新版界面。
+On the host, 71 checks loaded a native project with Chinese names, labels, pins and rich text, saved it, reopened it, imported its circuit hierarchy into a second project and reopened that project too. Both plain WPF FlowDocument markup and a WPF XamlPackage retained their original content and formatting. The NibbleCPU suite passed all 963 assertions. This version has not been tested on the physical RedMagic.
 
-主机另外运行了实际工作台的布局构建和点击回调。48 组尺寸、字号、系统边距组合均通过。默认字号下，360×800dp 的绘图区高度从 638dp 增至 686dp。双倍字号时分组标题按原生文字高度调整，760×360dp 的绘图区仍从 198dp 增至 237dp。
+Using Android Studio Layoutlib and API 36 framework resources, applying the English locale override to a Chinese configuration preserved 1.35× font scaling, 420 dpi and landscape orientation. The framework resolved OK, Cancel, Copy and Paste in English. The two dialog buttons fit without overlapping or truncating at a width of 320 dp. These host checks cover the resource and layout behavior.
 
-## 0.2.4 导线续接与屏幕方向
+The signed 0.2.7 (9) ARM64 APK contained 1,969 managed string literals across the Android and Core assemblies. None contained Chinese characters. The same scan passed for the 220 strings in the Android resource table, 118 strings in compiled XML and the packaged circuit examples. The signing certificate matched 0.2.6. APK SHA-256: `05e5fee59471e642c02e65e0421f40ec11221bab04f21c5ba2415b80d9088fb3`.
 
-使用 0.2.3 的画布代码回放“从按钮引脚拉线、松手、再从自由端拖动”。在选择工具下，拖未选中的自由端会平移画布，拖单独选中的自由端会移动原端点。两种路径都只留下原来的一段线。新版用这两条路径检查第二次拖动是否生成相接的独立线段。
+## 0.2.6 – Desktop navigation
 
-0.2.4 的主机回放直接运行产品画布和仿真代码，110 项检查全部通过。其中在原始 `NibbleCPU.CircuitProject` 的 `00 CPU Demo` 上分别以 30% 和 50% 缩放从 `STEP` 引脚拖线，再从距自由端 8dp 的位置续接到探针。探针读数随输入在 0、1、0、1 之间切换，保存重开后仍然导通，两次撤销还原了完整工程 XML。回放也覆盖相邻线端、紧邻引脚、短线、多指取消，以及从自由端沿原线拖回时保留原线和撤销记录。此次未在红魔真机上复验。
+The File, Edit, Circuit, Tools and Help menus were compared against the upstream `MainFrame.xaml`, command definitions and English resources at `aec3418`. Checks covered hierarchy, order, groups and shortcuts. The 33 original WPF icons were rendered at five Android screen densities. Seven of the eight Circuit commands have icons. The icon gutter for Delete Current Circuit is empty. Truth Table uses circuit pins as external inputs and outputs. Tools → Oscilloscope uses connected probes across circuit instances. Long-press Tools and select Core Checks for the mobile diagnostics.
 
-方向设置的 8 项主机回归使用应用实际的设置回调，覆盖已有偏好恢复、应用与取消、输入校验和运行中仅改方向时的状态保留。主机测试用替身接收 Android 方向请求。Debug 版 **Help → Core Checks → 验证桌面工作台（独立窗口）** 可在设备上走实际的 **Tools → Options** 设置和端点触摸流程。
+Android Studio Layoutlib loaded the Android row layouts and production icons. At 190dp wide with 2× text, the popup could scroll to its last item. At the default text size, premultiplied color channel differences between the icons at each density and the original WPF renders were at most 1/255. The 17 desktop keyboard shortcuts were replayed on the host, including disabled commands, held keys and text input focus. Touch and hardware keyboard dispatch were not repeated on the RedMagic for this version.
 
-## 0.2.3 触屏框选与长按菜单
+## 0.2.5 – Compact workbench
 
-开发机使用产品中的画布手势代码回放了 23 组输入序列，包括双击后向任意方向拖框、普通拖动平移、混合选区长按、系统取消、多指接管和触摸事件延迟到达。回放使用主机上的输入和计时适配。另用活动中的实际设置和历史记录代码验证了修改导线两端、删除混合选区、撤销和重做。撤销后工程 XML 与删除前逐字一致，选中的元件和导线也一并恢复。工程回归覆盖交换导线端点、拒绝零长度导线，以及把端点移到既有线段时建立分支。
+Tap **Project** to hide the sidebar and **Project ›** beside the sheet name to show it again. While powered on, the controls read **Running Circuit** and **Running Circuit ›**. The checks exercise both states, access to the menus, sheet switching, and the modified indicator after editing and undo.
 
-Debug 版的 **Help → Core Checks** 含 Android 触摸事件检查。选择 **验证桌面工作台（独立窗口）** 可进一步检查原生长按菜单、属性表单、混合删除与撤销。当前会话没有在红魔上执行这两项设备检查。
+Android Studio Layoutlib measured native controls configured like the app's. The menu occupied 42dp in both a 360 × 800dp portrait window and an 800 × 360dp landscape window. With a 40dp status bar, the workspace occupied 718dp and 278dp, respectively, gaining 48dp over the previous layout. At a width of 240dp and twice the default font size, the menu scrolled to show Help in full.
 
-## 0.2.2 横屏与运行面板
+The workbench layout and click handlers passed 48 host combinations of size, font scale and system insets. In the 360 × 800dp case, the canvas grew from 638dp to 686dp at normal font size. At twice the font size, group captions expanded to fit their text, and the canvas in a 760 × 360dp window grew from 198dp to 237dp. This version was not tested on the physical RedMagic.
 
-开发机已用用户的原始 `NibbleCPU.CircuitProject` 运行 C# 回归。原桌面脚本的 8 组、963 项断言通过，13 个周期的状态与桌面基准一致。新增的运行面板对照直接通过工程里的 `RESET`、`STEP` 元件输入，用 14 个探针逐步读取 PC、A、输出、HALT 和 ZERO。运行中切换 `CPU_Core` 的三个 `Register4` 实例再返回顶层后，探针读数保留。第 14 次 `STEP` 仍处于停机状态。
+## 0.2.4 – Wire continuation and orientation
 
-调试包的 **Help → Core Checks → 验证桌面工作台（独立窗口）** 包含安卓控件检查，会在一个临时工程内切换屏幕方向、收放侧栏并导航两个独立的子电路实例。本次会话无法经 USB 访问红魔手机，0.2.2 的实际旋转、触摸和视觉效果仍待真机验证。
+Host replay reproduced two 0.2.3 behaviors after drawing a wire from a button pin and releasing it. In selection mode, dragging an unselected free end panned the canvas. Dragging a selected free end repositioned the existing endpoint. Each gesture left one wire segment. The new checks require a second connected segment in both cases.
 
-## 0.2.1 桌面式工作台
+All 110 host checks using the production canvas and simulation code passed. On the original NibbleCPU project's **00 CPU Demo** sheet, a wire from `STEP` could be extended to a probe starting 8dp from its free end at both 30% and 50% zoom. The probe followed 0 → 1 → 0 → 1. The connection survived saving and reopening. Two undos restored the complete project XML. Other cases covered nearby wires and pins, short wires, a second finger cancelling a gesture, and dragging back over the original wire without changing the wire or its undo history.
 
-Android Studio 项目的 Gradle 构建已生成 Android 13（API 33）及以上、ARM64 的签名调试包。构建运行了 5 组基础内核检查和 6 组工程、编辑与仿真回归。视口算法另外通过 4,000 组缩放和平移对照。签名证书与 0.2.0 的红魔真机安装包相同。
+Eight host checks exercised the production orientation settings callbacks, including preference restoration, apply, cancel, validation and preservation of a running simulation when changing orientation. A host substitute received Android orientation requests. The debug build includes an isolated workbench check for the real Options and touch flows. This version was not retested on the RedMagic.
 
-最终 APK 为 29,364,312 字节，SHA-256 为 `c4279033491afc2599c87d784951cdd820e957ded84cf19bd24572498a0d9020`。
+## 0.2.3 – Touch selection and context menus
 
-Debug 版可从 **Help → Core Checks → 验证桌面工作台（独立窗口）** 检查初始页面、菜单、元件配置、点按放置、拖放与撤销、缩放同步和窗口宽度变化。诊断使用单独的草稿目录。本轮环境无法连接真机或成功启动模拟器，新版页面的实际显示和设备手势仍待验收。下方红魔记录对应 0.2.0。
+Host tests replayed 23 gesture sequences through the canvas code, including double-tap-and-drag selection in every direction, panning, holding a mixed selection, system cancellation, multitouch and late motion events. Input and timing were supplied by the host. The activity's settings and history code was exercised to edit both wire ends, delete a mixed selection, undo and redo. Undo restored the original XML byte for byte and restored the selected wires and components. Project regressions covered swapping wire ends, rejecting a zero-length wire and making a branch by moving an endpoint onto an existing wire.
 
-## 0.2.0 真机验收版本
+The Android debug checks include native motion events and an isolated workbench test for context menus, settings forms and mixed deletion with undo. These checks were not run on the phone for 0.2.3.
 
-本节记录 0.2.0 调试版（ARM64，Android 13 / API 33 起）的验证范围。之前安装在红魔上的 0.1.0 只有半加器，0.2.0 包含可编辑的多图纸工作台。
+## 0.2.2 – Landscape and the running circuit panel
 
-## 在开发机复现
+The host C# test used the original `NibbleCPU.CircuitProject`. All eight desktop suites (963 assertions) passed, and all 13 cycles matched the desktop baseline. The panel check operated `RESET` and `STEP` directly and read PC, A, output, HALT and ZERO from 14 probes. The readings survived switching among three `Register4` instances inside `CPU_Core` and returning to the root. A fourteenth step left the CPU halted.
 
-从仓库根目录运行 `dotnet run --project tests/LogicCircuit.Core.Checks -c Release`。主机验证模式下，任一组失败时构建脚本返回非零退出码。本次最终构建时，Windows 应用控制拦截了新生成的主机测试程序。Android Studio 使用设备验证模式生成签名 APK，随后在手机的“项目 → 运行内核检查”中执行与开发机共享的六组回归，并用 Android 触摸事件、文件提供程序和画布检验平台行为。
+The debug workbench check uses a temporary project to change orientation, collapse and restore the sidebar, and navigate two independent instances. USB was unavailable for this run. Rotation, touch and rendering on the RedMagic were not verified for this version.
 
-| 检查 | 已验证的行为 |
+## 0.2.1 – Desktop-style workbench
+
+The Android Studio Gradle project produced a signed ARM64 debug APK for Android 13 (API 33) or later. The build ran five core checks and six project, editing and simulation suites. An additional 4,000 viewport comparisons covered zoom and pan. The signing certificate matched the 0.2.0 APK installed on the RedMagic.
+
+The APK was 29,364,312 bytes. Its SHA-256 was `c4279033491afc2599c87d784951cdd820e957ded84cf19bd24572498a0d9020`.
+
+The isolated debug workbench check covers startup, menus, component configuration, placement by tapping and dragging, undo, zoom synchronization and changes in window width. It uses a separate draft directory. No physical device or emulator was available for this run.
+
+## 0.2.0 – Device acceptance
+
+Version 0.2.0 introduced an editable, multisheet workbench. The preceding 0.1.0 installation on the RedMagic provided the half adder. Both targeted ARM64 devices running Android 13 or later.
+
+### Reproduce the host checks
+
+Run `dotnet run --project tests/LogicCircuit.Core.Checks -c Release` from the root. A failed host suite causes the build script to exit with a nonzero code. During the final 0.2.0 build, Windows application control blocked the newly compiled host test program. Android Studio therefore built the signed APK in device verification mode. The phone ran the shared suites through the project's core-check command, plus Android-specific checks for touch events, document providers and drawing.
+
+| Area | Verified behavior |
 | --- | --- |
-| 原始门级内核 | 半加器四组输入、1,280 次连续更新、上游三态逻辑及探针快照 |
-| 项目兼容性 | 读写保留未知 XML 元素、跨图引用和界面设置。16 个桌面样例覆盖历史格式；编辑测试含复制、粘贴、分支连接与 ROM 位宽修改 |
-| 数字仿真 | 分线及合线、32 位信号、导线尺寸冲突、三态总线竞争、反馈与振荡、子电路实例各自拥有状态 |
-| 外设 | 7 组回归覆盖 ROM、双端口 RAM、读写边沿、保存和重开、点阵、显存、传感器、声音和键盘接线 |
-| 真值表及脚本 | 批量输入及命名输入输出，保留高阻态，拒绝不适用的时序真值表；桌面运行同一 IronPython 实现，验证数学、JSON、输入输出、保留会话、异常及电路测试 API |
-| HDL | 半加器导出的 NAND 网络计算出全部四组正确结果。独立 Verilog 解析器成功解析 NibbleCPU 的十个计算图，包含十个模块的 CPU_System。Nand2Tetris 的层次输出包含子文件，组合反馈会显示诊断 |
+| Original logic core | Four half-adder inputs, 1,280 successive updates, upstream three-state logic and probe snapshots. |
+| Project compatibility | XML round trips preserve unknown elements, cross-sheet references and display settings. Sixteen desktop samples cover historical formats. Edits include copying, pasting, wire branches and ROM data width. |
+| Simulation | Bus splitting and merging, 32-bit signals, incompatible widths, three-state contention, feedback, oscillation and independent state for each subcircuit instance. |
+| Peripherals | Seven checks cover ROM, dual-port RAM, edge writes, saving and reopening, LED matrices, graphics memory, sensors, sound and keyboard wiring. |
+| Truth tables and scripts | Batched and named inputs, named outputs, high impedance and rejection of unsuitable sequential circuits. Desktop tests using the same IronPython implementation covered mathematics, JSON, I/O, persistent sessions, exceptions and the circuit tester API. |
+| HDL | The half-adder NAND export produced the correct result for every input. An independent Verilog parser accepted the ten NibbleCPU computation sheets, including the ten-module CPU_System design. A hierarchical Nand2Tetris export included child files. Combinational feedback produced a diagnostic. |
 
-## NibbleCPU 对照
+### NibbleCPU comparison
 
-对本机已有的 11 张图纸工程 `NibbleCPU.CircuitProject`，测试驱动把桌面工程自己的 `test_native.py` 向量送入本版 C# 仿真核心，并与其 `native-test-results.json` 对照。共通过 **963 项断言**，含 MUX、加法器、译码器、触发器、寄存器、程序 ROM、CPU 指令及整机运行。13 个周期的 PC、累加器、输出及停机信号逐项一致，输出顺序为 **3 → 2 → 1 → 0**。这是在开发机上运行的测试。
+For the 11-sheet `NibbleCPU.CircuitProject`, the host driver applied vectors from the desktop project's own `test_native.py` to the C# simulation core and compared the results with `native-test-results.json`. All **963 assertions** passed. They cover multiplexers, adders, decoders, flip-flops, registers, program ROM, CPU instructions and the full system. Every PC, accumulator, output and HALT value matched across 13 cycles. The output sequence was **3 → 2 → 1 → 0**.
 
-复现命令为 `dotnet run -c Release --project tests/LogicCircuit.NibbleCpu.Checks -- "<NibbleCPU 工程、原始测试脚本和基准文件所在目录>"`。该程序只读输入文件，并核对基准中的每个周期。
+Run `dotnet run -c Release --project tests/LogicCircuit.NibbleCpu.Checks -- "<directory containing the NibbleCPU project, desktop test script and baseline>"`. The driver reads the input files and compares every cycle with the baseline.
 
-## 红魔 7S Pro 实机
+### RedMagic 7S Pro
 
-在 Android Studio 的 USB 真机镜像中，打开工作台的半加器，单指将异或门拖到右上。两条输入线和一条输出线同步跟随。用系统文件选择器另存为 `Download/半加器.CircuitProject`，从同一位置重新打开后，元件相对位置和连线保留。点按输入 A 和 B，依次观察到 (S,C) 为 (0,0)、(1,0)、(0,1)、(1,0)。手机系统文件选择器也成功导入了桌面 NibbleCPU，并显示 `00 CPU Demo` 图纸。
+In Android Studio's USB device mirror, the XOR gate in the half adder was dragged toward the upper right. Its two input wires and one output wire moved with it. The project was saved under its original example name in Downloads and reopened using the system picker. Component positions and wiring persisted. Tapping A and B gave successive (S, C) readings of (0, 0), (1, 0), (0, 1) and (1, 0). The Android document picker also imported the desktop NibbleCPU project and displayed **00 CPU Demo**.
 
-同一台手机覆盖安装最终 APK 后，通过 5/5 组内核检查、6/6 组完整回归及 9/9 组触摸与导出检查。多指、抬指接管、系统取消及折线吸附通过 Android MotionEvent 派发测试。手机的原生文件提供程序通过较短内容覆写并重新读取的检查，300 通道示波器通过最后一行滚动、采样和绘制检查。富文本选区样式、段落和嵌入图片通过读写验证。
+After updating the APK on the same phone, all five core checks, six shared suites and nine touch/export checks passed. Native Android motion events covered multitouch, pointer handoff, system cancellation and polyline snapping. The document provider test overwrote an existing file with shorter content and read it back. A 300-channel oscilloscope check scrolled to the last row, sampled and drew its signal. Rich-text styles, paragraphs and embedded images survived a round trip.
 
-在手机上打开 NibbleCPU 的“测量工具 → Python 控制台”，从 Downloads 加载工程原始测试脚本的 Android 副本。该副本仅将报告输出目录改为当前工作目录。IronPython 3.4.2 实际输出 `Native tests: PASS; assertions=963`。返回编辑器后，手机停留在 `00 CPU Demo`。
+The NibbleCPU script was loaded from Downloads in the Android Python console. Its only adaptation changed the report directory to the current working directory. IronPython 3.4.2 reported 963 passing assertions. Returning to the editor left **00 CPU Demo** open.
 
-本次真机测试安装包为 `artifacts/logiccircuit-android-debug.apk`（29,306,892 字节），SHA-256 为 `694d23a7c19d769a800b03ebaa992822b950638f39429c653f4ca2631d61c9ba`。
+The tested artifact was `artifacts/logiccircuit-android-debug.apk`, 29,306,892 bytes, with SHA-256 `694d23a7c19d769a800b03ebaa992822b950638f39429c653f4ca2631d61c9ba`.
 
-## 桌面功能对照范围
+### Desktop coverage
 
-工作台覆盖原生工程读写、触控编辑、多图纸和层次仿真、外设、测量和导出。Windows WPF 窗口自动化脚本需要调整为 Android 控制台提供的接口。桌面插件、自定义界面、所有硬件与第三方 HDL 工具链尚未逐项验收。支持的编辑操作和手势见 README.zh-CN.md。
+The workbench covers native project I/O, touch editing, multisheet and hierarchical simulation, peripherals, measurements and export. WPF automation scripts require adaptation to the Android console API. Desktop plugins, custom interfaces, external hardware and third-party HDL tools have not all been tested individually. See the [user guide](docs/user-guide.md) for editing commands and gestures.

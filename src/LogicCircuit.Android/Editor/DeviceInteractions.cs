@@ -53,13 +53,13 @@ internal sealed class DeviceInteractions(Activity activity) {
         if (mode == "Manual") {
             entry.Text = simulation.ReadSymbol(inputId).Replace("0x","",StringComparison.OrdinalIgnoreCase);
             entry.SelectAll();
-            builder.SetMessage("输入十六进制数值。");
-            builder.SetNegativeButton("取消",(_,_)=>{});
-            builder.SetPositiveButton("应用",(_,_)=>{});
+            builder.SetMessage("Enter a hexadecimal value.");
+            builder.SetNegativeButton("Cancel",(_,_)=>{});
+            builder.SetPositiveButton("Apply",(_,_)=>{});
         } else {
-            builder.SetMessage(mode=="ASCII" ? "输入字符或按住硬件按键。松开按键后输出归零。" :
-                "按住硬件按键，或通过屏幕键盘输入字母和数字。输出使用桌面版 Key 编码。");
-            builder.SetPositiveButton("完成",(_,_)=>{});
+            builder.SetMessage(mode=="ASCII" ? "Type a character or hold down a hardware key. The output returns to zero when you release the key." :
+                "Hold down a hardware key or type a letter or number on the on-screen keyboard. The output uses LogicCircuit desktop key codes.");
+            builder.SetPositiveButton("Done",(_,_)=>{});
         }
         var dialog = builder.Create()!;
         inputDialog = dialog;
@@ -104,7 +104,7 @@ internal sealed class DeviceInteractions(Activity activity) {
                 string raw = (entry.Text ?? "").Trim();
                 if (raw.StartsWith("0x",StringComparison.OrdinalIgnoreCase)) raw = raw[2..];
                 if (!uint.TryParse(raw,NumberStyles.AllowHexSpecifier,CultureInfo.InvariantCulture,out uint value)) {
-                    entry.Error = "请输入 1 至 8 位十六进制数"; return;
+                    entry.Error = "Enter 1 to 8 hexadecimal digits."; return;
                 }
                 Send(value);
                 dialog.Dismiss();

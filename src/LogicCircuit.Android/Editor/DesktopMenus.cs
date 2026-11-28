@@ -10,131 +10,127 @@ using System.Text;
 
 namespace LogicCircuit.AndroidPilot;
 
+internal sealed record DesktopMenuEntry(string Label, string? Command = null, Action? Execute = null,
+    bool Enabled = true, string? Shortcut = null, IReadOnlyList<DesktopMenuEntry>? Children = null)
+{
+    internal static DesktopMenuEntry Divider { get; } = new("", Enabled: false);
+    internal bool IsDivider => ReferenceEquals(this, Divider);
+}
+
 public sealed partial class MainActivity {
     private PopupMenu? desktopPopup;
-    private void ShowDesktopMenu(View anchor,string menuName) {
-        if(busy)return;
-        desktopPopup?.Dismiss();
-        var popup=new PopupMenu(new ContextThemeWrapper(this,global::Android.Resource.Style.ThemeMaterialLight),anchor);
-        var handlers=new Dictionary<int,Action>();
-        int nextId=1;
-        void Item(IMenu parent,string label,Action action,bool enabled=true,bool? check=null) {
-            int id=nextId++;
-            var item=parent.Add(0,id,0,label)!;
-            item.SetEnabled(enabled);
-            if(check.HasValue) { item.SetCheckable(true); item.SetChecked(check.Value); }
-            handlers.Add(id,action);
+    private IReadOnlyList<DesktopMenuEntry> BuildDesktopMenu(string menuName)
+    {
+        bool editing = simulation == null;
+        var divider = DesktopMenuEntry.Divider;
+        static DesktopMenuEntry Command(string id, string label, Action execute, bool enabled = true, string? shortcut = null) =>
+            new(label, "Command" + id, execute, enabled, shortcut);
+        static DesktopMenuEntry Submenu(string label, IReadOnlyList<DesktopMenuEntry> items) =>
+            new(label, Enabled: items.Count != 0, Children: items);
+
+        switch (menuName)
+        {
+            case "File":
+                var recent = RecentDocuments().Select(entry =>
+                    Command("OpenRecent", entry.Name, () => RequestReplace("recent:" + entry.Uri))).ToArray();
+                bool exportable = VisibleSheet.Elements.Count > 0 || VisibleSheet.Wires.Count > 0;
+                return [
+                    Command("New", "New", () => RequestReplace("new"), shortcut: "Ctrl+N"),
+                    Command("Open", "Open", () => RequestReplace("open"), shortcut: "Ctrl+O"),
+                    Submenu("Open Recent", recent),
+                    divider,
+                    Command("Save", "Save", () => Save(false), shortcut: "Ctrl+S"),
+                    Command("SaveAs", "Save As...", () => Save(true)),
+                    divider,
+                    Command("Import", "Import...", PickSubcircuitProject, editing),
+                    Command("ExportImage", "Export Image", () => instruments.DesktopExportImage(document, VisibleSheet.Id, simulation), exportable),
+                    Command("ExportHdl", "Export HDL...", ChooseHdlFormat, exportable),
+                    divider,
+                    Command("Close", "Exit", () => RequestReplace("exit"), shortcut: "Alt+F4")
+                ];
+            case "Edit":
+                var selection = canvas.SelectedIds.ToHashSet();
+                bool hasSelection = editing && selection.Count > 0;
+                var selectedElements = Sheet.Elements.Where(e => selection.Contains(e.Id)).ToArray();
+                var wires = Sheet.Wires.Select(w => w.Id);
+                var elements = Sheet.Elements.Select(e => e.Id);
+                bool rotatable = editing && selection.Count == 1 && selectedElements.Length == 1;
+                bool horizontal = editing && CanAlignDesktop(selectedElements, true);
+                bool vertical = editing && CanAlignDesktop(selectedElements, false);
+                return [
+                    Command("Undo", "Undo", () => UndoOrRedo(undo, redo), editing && undo.Count != 0, "Ctrl+Z"),
+                    Command("Redo", "Redo", () => UndoOrRedo(redo, undo), editing && redo.Count != 0, "Ctrl+Y"),
+                    divider,
+                    Command("Cut", "Cut", () => CopySelected(true), hasSelection, "Ctrl+X"),
+                    Command("Copy", "Copy", () => CopySelected(false), hasSelection, "Ctrl+C"),
+                    Command("Paste", "Paste", PasteAtPoint, editing && clipboard != null, "Ctrl+V"),
+                    Command("Delete", "Delete", DeleteSelection, hasSelection, "Delete"),
+                    divider,
+                    Submenu("Select", [
+                        Command("SelectAll", "Select All", () => SelectObjects(elements.Concat(wires)), editing, "Ctrl+A"),
+                        Command("SelectAllWires", "Select All Wires", () => SelectObjects(wires), editing),
+                        Command("SelectFreeWires", "Select Free Wires", () => SelectObjects(FreeWires()), editing),
+                        Command("SelectHiddenWires", "Select Hidden Wires", () => SelectObjects(HiddenWires()), editing),
+                        Command("SelectFloatingSymbols", "Select Floating Symbols", () => SelectObjects(FloatingSymbols()), editing),
+                        Command("SelectAllButWires", "Select All But Wires", () => SelectObjects(elements), editing),
+                        Command("UnselectAllWires", "Unselect All Wires", () => SelectObjects(selection.Except(wires), true), hasSelection),
+                        Command("UnselectAllButWires", "Unselect All But Wires", () => SelectObjects(selection.Intersect(wires), true), hasSelection),
+                        divider,
+                        Command("SelectAllProbes", "Select All Probes", () => SelectObjects(ProbeIds(false)), editing),
+                        Command("SelectAllProbesWithWire", "Select All Probes and Connected Wire", () => SelectObjects(ProbeIds(true)), editing)
+                    ]),
+                    divider,
+                    Submenu("Rotate", [
+                        Command("RotateLeft", "Rotate Left", () => RotateDesktop(selectedElements, 3), rotatable, "Ctrl+L"),
+                        Command("RotateRight", "Rotate Right", () => RotateDesktop(selectedElements, 1), rotatable, "Ctrl+R")
+                    ]),
+                    Submenu("Align", [
+                        Command("AlignTop", "Align Top", () => AlignDesktop(selectedElements, true, -1), horizontal),
+                        Command("AlignMiddle", "Align Middle Horizontally", () => AlignDesktop(selectedElements, true, 0), horizontal),
+                        Command("AlignBottom", "Align Bottom", () => AlignDesktop(selectedElements, true, 1), horizontal),
+                        divider,
+                        Command("AlignLeft", "Align Left", () => AlignDesktop(selectedElements, false, -1), vertical),
+                        Command("AlignCenter", "Align Center Vertically", () => AlignDesktop(selectedElements, false, 0), vertical),
+                        Command("AlignRight", "Align Right", () => AlignDesktop(selectedElements, false, 1), vertical)
+                    ])
+                ];
+            case "Circuit":
+                return [
+                    Command("CircuitProject", "Project", ProjectProperties, editing),
+                    Command("CircuitCurrent", "Logical Circuit", SheetProperties, editing),
+                    Command("CircuitNew", "New Logical Circuit", () => NameDialog("New Logical Circuit", "", name => Edit(() =>
+                    {
+                        document.ActiveSheet = document.AddSheet(name);
+                        canvas.SelectedId = null;
+                    })), editing),
+                    Command("CircuitDelete", "Delete Current Circuit", () => ConfirmDeletion($"Delete “{Sheet.Name}”?",
+                        () => Edit(() => document.DeleteSheet(Sheet.Id))), editing && document.Sheets.Count > 1),
+                    Command("CircuitUsage", "Used By...", ShowCircuitUsage, editing),
+                    Command("Find", "Find", SearchDialog, editing, "Ctrl+F"),
+                    divider,
+                    Command("TruthTable", "Truth Table", ShowDesktopTruth, shortcut: "Ctrl+T"),
+                    Command("Power", "Switch Power", RunOrStop, shortcut: "Ctrl+W")
+                ];
+            case "Tools":
+                return [
+                    Command("Report", "Project Report", ShowDesktopReport),
+                    Command("Oscilloscope", "Oscilloscope", () => instruments.OpenDesktopProbeScope(simulation!), instruments.CanOpenDesktopScope(simulation)),
+                    Command("IronPython", "IronPython Console", () => ScriptConsoleActivity.Open(this, document)),
+                    Command("Options", "Options", DesktopOptions, editing)
+                ];
+            case "Help":
+                return [
+                    Command("Help", "View Help", ShowDesktopHelp, shortcut: "F1"),
+                    divider,
+                    Command("About", "About", () => Message("About", "LogicCircuit for Android " +
+                        (PackageManager?.GetPackageInfo(PackageName!, global::Android.Content.PM.PackageManager.PackageInfoFlags.Of(0L))?.VersionName ?? "") +
+                        "\n\nDesktop LogicCircuit by LogicCircuit.org.\nApache License 2.0 · aec3418"))
+                ];
+            default:
+                return [];
         }
-        IMenu Sub(IMenu parent,string label,bool enabled=true) {
-            var sub=parent.AddSubMenu(0,nextId++,0,label)!;
-            sub.Item!.SetEnabled(enabled);
-            return sub;
-        }
-        var menu=popup.Menu!;
-        bool editing=simulation==null;
-        var selected=canvas.SelectedIds.ToHashSet();
-        var symbols=Sheet.Elements.Where(e=>selected.Contains(e.Id)).ToArray();
-        bool hasSelection=editing && selected.Count>0;
-        switch(menuName) {
-        case "File":
-            Item(menu,"New",()=>RequestReplace("new"));
-            Item(menu,"Open",()=>RequestReplace("open"));
-            var recent=RecentDocuments();
-            var recentMenu=Sub(menu,"Open Recent",recent.Length!=0);
-            foreach(var entry in recent) Item(recentMenu,entry.Name,()=>RequestReplace("recent:"+entry.Uri));
-            Item(menu,"Save",()=>Save(false));
-            Item(menu,"Save As…",()=>Save(true));
-            Item(menu,"Import…",PickSubcircuitProject,editing);
-            Item(menu,"Export Image",()=>instruments.DesktopExportImage(document,VisibleSheet.Id,simulation));
-            var hdl=Sub(menu,"Export HDL…");
-            Item(hdl,"Verilog",()=>instruments.DesktopExportHdl(document,VisibleSheet.Id,true));
-            Item(hdl,"Nand2Tetris HDL",()=>instruments.DesktopExportHdl(document,VisibleSheet.Id,false));
-            Item(menu,"Examples",ExamplesMenu);
-            Item(menu,"Exit",()=>RequestReplace("exit"));
-            break;
-        case "Edit":
-            Item(menu,"Undo",()=>UndoOrRedo(undo,redo),editing && undo.Count>0);
-            Item(menu,"Redo",()=>UndoOrRedo(redo,undo),editing && redo.Count>0);
-            Item(menu,"Cut",()=>CopySelected(true),hasSelection);
-            Item(menu,"Copy",()=>CopySelected(false),hasSelection);
-            Item(menu,"Paste",PasteAtPoint,editing && clipboard!=null);
-            Item(menu,"Delete",DeleteSelection,hasSelection);
-            var select=Sub(menu,"Select",editing);
-            var wires=Sheet.Wires.Select(w=>w.Id);
-            var components=Sheet.Elements.Select(e=>e.Id);
-            Item(select,"Select All",()=>SelectObjects(components.Concat(wires)));
-            Item(select,"Select All Wires",()=>SelectObjects(wires));
-            Item(select,"Select Free Wires",()=>SelectObjects(FreeWires()));
-            Item(select,"Select Hidden Wires",()=>SelectObjects(HiddenWires()));
-            Item(select,"Select Floating Symbols",()=>SelectObjects(FloatingSymbols()));
-            Item(select,"Select All But Wires",()=>SelectObjects(components));
-            Item(select,"Unselect All Wires",()=>SelectObjects(selected.Except(wires),true),hasSelection);
-            Item(select,"Unselect All But Wires",()=>SelectObjects(selected.Intersect(wires),true),hasSelection);
-            Item(select,"Select All Probes",()=>SelectObjects(ProbeIds(false)));
-            Item(select,"Select All Probes and Connected Wire",()=>SelectObjects(ProbeIds(true)));
-            Item(select,"Clear Selection",()=>SelectObjects([],true),hasSelection);
-            var rotate=Sub(menu,"Rotate",editing && symbols.Length>0);
-            Item(rotate,"Rotate Left",()=>RotateDesktop(symbols,3));
-            Item(rotate,"Rotate Right",()=>RotateDesktop(symbols,1));
-            var align=Sub(menu,"Align",editing && symbols.Length>1);
-            bool horizontal=CanAlignDesktop(symbols,true), vertical=CanAlignDesktop(symbols,false);
-            Item(align,"Align Top",()=>AlignDesktop(symbols,true,-1),horizontal);
-            Item(align,"Align Middle Horizontally",()=>AlignDesktop(symbols,true,0),horizontal);
-            Item(align,"Align Bottom",()=>AlignDesktop(symbols,true,1),horizontal);
-            Item(align,"Align Left",()=>AlignDesktop(symbols,false,-1),vertical);
-            Item(align,"Align Center Vertically",()=>AlignDesktop(symbols,false,0),vertical);
-            Item(align,"Align Right",()=>AlignDesktop(symbols,false,1),vertical);
-            Item(menu,"Properties…",Properties,hasSelection);
-            Item(menu,"Selection Tool",()=>SetTool(CanvasTool.Select),editing,editing && tool==CanvasTool.Select);
-            Item(menu,"Rectangle Selection",()=>SetTool(CanvasTool.Marquee),editing,editing && tool==CanvasTool.Marquee);
-            Item(menu,"Wire Tool",()=>SetTool(CanvasTool.Wire),editing,editing && tool==CanvasTool.Wire);
-            Item(menu,"Place Component…",Palette,editing);
-            break;
-        case "Circuit":
-            Item(menu,"Project",ProjectProperties,editing);
-            Item(menu,"Logical Circuit",SheetProperties,editing);
-            Item(menu,"New Logical Circuit",()=>NameDialog("新建电路图","",name=>Edit(()=>{
-                document.ActiveSheet=document.AddSheet(name);canvas.SelectedId=null;
-            })),editing);
-            Item(menu,"Delete Current Circuit",()=>ConfirmDeletion("删除「"+Sheet.Name+"」？",()=>Edit(()=>document.DeleteSheet(Sheet.Id))),
-                editing && document.Sheets.Count>1);
-            Item(menu,"Used By…",ShowCircuitUsage,editing);
-            Item(menu,"Find",SearchDialog,editing);
-            Item(menu,"Truth Table",()=>instruments.DesktopTruth(document,VisibleSheet.Id));
-            Item(menu,"Switch Power",RunOrStop,true,!editing);
-            Item(menu,"Logical Circuits…",ShowActiveCircuitBrowser);
-            Item(menu,"Clock Step",()=>{simulation?.Tick();SignalsChanged();},!editing);
-            Item(menu,"Automatic Clock",ToggleClock,true,automaticClock);
-            break;
-        case "Tools":
-            Item(menu,"Project Report",ShowDesktopReport);
-            Item(menu,"Oscilloscope",()=>instruments.DesktopScope(document,VisibleSheet.Id,simulation));
-            Item(menu,"IronPython Console",()=>ScriptConsoleActivity.Open(this,document));
-            Item(menu,"Options",DesktopOptions);
-            Item(menu,"Project Panel",ToggleProjectPane,true,projectPaneVisible);
-            Item(menu,"Zoom to Fit",()=>canvas.FitToContent());
-            Item(menu,"Zoom In",()=>canvas.ZoomBy(1.25f));
-            Item(menu,"Zoom Out",()=>canvas.ZoomBy(.8f));
-            break;
-        case "Help":
-            Item(menu,"View Help",()=>Message("LogicCircuit · 使用帮助",
-                "从 File 新建或打开工程。在元件库选择元件后点按网格放置，拖动元件可移动位置。\n\n选择工具：在空白处轻点一次，紧接着在同一处按住并拖动，松手完成框选。长按已选元件或导线可打开设置或删除所选。Edit → Undo 可撤销。\n\n从引脚拖出导线后，按住末端空心圆继续拖动，即可添加下一段。用 Edit → Wire Tool 可依次点线端、拐点和目标引脚。\n\n单指拖动空白处平移，双指缩放。屏幕方向可在 Tools → Options 中更改。\n\nCircuit → Switch Power 启停仿真。运行时可点按输入或操作面板按钮，Tools → Oscilloscope 可查看波形。"));
-            Item(menu,"Core Checks",()=>StartActivity(typeof(CoreChecksActivity)));
-            Item(menu,"About",()=>Message("About LogicCircuit","LogicCircuit for Android "+
-                (PackageManager?.GetPackageInfo(PackageName!,global::Android.Content.PM.PackageManager.PackageInfoFlags.Of(0L))?.VersionName ?? "")+"\n\nDesktop LogicCircuit by LogicCircuit.org.\nApache License 2.0 · aec3418"));
-            break;
-        default: return;
-        }
-        popup.MenuItemClick+=(_,args)=>{
-            if(args.Item!=null && handlers.TryGetValue(args.Item.ItemId,out var action)) {
-                args.Handled=true;
-                try { action(); } catch(Exception ex) { Message(menuName,ex.Message); }
-            }
-        };
-        desktopPopup=popup;
-        popup.DismissEvent+=(_,_)=>{ if(ReferenceEquals(desktopPopup,popup)) desktopPopup=null; };
-        popup.Show();
     }
+
 
     private sealed record RecentDocument(string Name,string Uri);
     private RecentDocument[] RecentDocuments() {
@@ -162,7 +158,7 @@ public sealed partial class MainActivity {
         if(simulation!=null || ids.Length==0)return;
         clipboard=Sheet.CopySelection(ids);
         if(cut) DeleteSelection();
-        Notify($"已{(cut ? "剪切" : "复制")} {ids.Length} 个对象");
+        Notify($"{(cut ? "Cut" : "Copied")} {ids.Length} {(ids.Length == 1 ? "object" : "objects")}.");
     }
     private void PasteAtPoint() {
         if(simulation!=null || clipboard==null)return;
@@ -259,16 +255,16 @@ public sealed partial class MainActivity {
     private void ShowCircuitUsage() {
         var hits=document.Sheets.SelectMany(s=>s.Elements.Where(e=>e.Kind=="Subcircuit" && e.DefinitionId==Sheet.Id)
             .Select(e=>(s,e))).ToArray();
-        if(hits.Length==0){Message("Used By","当前电路没有被其他电路图引用。");return;}
-        Menu("Used By · "+Sheet.Name,hits.Select(hit=>(hit.s.Name+"  ("+hit.e.Position.X+", "+hit.e.Position.Y+")",
-            (Action)(()=>{SelectSheet(hit.s);canvas.Reveal(hit.e.Id);}))).ToList());
+        if(hits.Length==0){Message("Logical Circuit Usage",$"Name: {Sheet.Name}\n\nThis logical circuit is not used anywhere.");return;}
+        Menu("Logical Circuit Usage",hits.Select(hit=>(hit.s.Name+"  ("+hit.e.Position.X+", "+hit.e.Position.Y+")",
+            (Action)(()=>{SelectSheet(hit.s);canvas.Reveal(hit.e.Id);}))).ToList(), $"Name: {Sheet.Name}");
     }
     private void ShowDesktopReport() {
         var counts=new Dictionary<Guid,Dictionary<string,BigInteger>>();
         var active=new HashSet<Guid>();
         Dictionary<string,BigInteger> Tally(CircuitSheet sheet) {
             if(counts.TryGetValue(sheet.Id,out var known))return known;
-            if(active.Count>=256 || !active.Add(sheet.Id))throw new InvalidDataException("电路层级过深或存在递归引用。");
+            if(active.Count>=256 || !active.Add(sheet.Id))throw new InvalidDataException("The circuit hierarchy is too deep or contains a recursive reference.");
             var tally=new Dictionary<string,BigInteger>();
             foreach(var part in sheet.Elements) {
                 if(part.Kind=="Subcircuit" && document.FindSheet(part.DefinitionId) is {} child)
@@ -289,29 +285,109 @@ public sealed partial class MainActivity {
         var report=new StringBuilder().AppendLine(document.Name);
         string description=document.GetProperty("Note");
         if(!string.IsNullOrWhiteSpace(description))report.AppendLine(description);
-        report.AppendLine($"工程共 {document.Sheets.Count} 张图、{categories} 个分类、{projectParts} 个元件、{projectWires} 段导线。")
+        report.AppendLine($"Logical circuits: {document.Sheets.Count} · Categories: {categories}\nComponents: {projectParts} · Wire segments: {projectWires}")
             .AppendLine().AppendLine(root.Name)
-            .AppendLine($"当前图元件 {root.Elements.Count(e=>e.Kind!="TextNote")}，导线 {root.Wires.Count}")
-            .AppendLine($"逐层展开使用 {counts.Count} 张不同的图纸。").AppendLine();
+            .AppendLine($"Components: {root.Elements.Count(e=>e.Kind!="TextNote")} · Wire segments: {root.Wires.Count}")
+            .AppendLine($"Distinct logical circuits in this hierarchy: {counts.Count}").AppendLine();
         foreach(var pair in inventory.OrderBy(p=>p.Key,StringComparer.CurrentCulture))
             report.Append(pair.Key).Append("    ").AppendLine(pair.Value.ToString(CultureInfo.InvariantCulture));
         Message("Project Report",report.ToString().TrimEnd());
     }
     private void ToggleClock() {automaticClock=!automaticClock;ScheduleClock();}
+    private void ShowAndroidTools()
+    {
+        if (busy) return;
+        var tools = new List<(string,Action)>();
+        if (simulation == null) tools.Add(("Touch editing", ShowTouchEditing));
+        tools.Add(("Simulation", ShowSimulationTools));
+        tools.Add(("Workspace", ShowWorkspaceTools));
+        tools.Add(("Examples", ExamplesMenu));
+        tools.Add(("Core Checks", () => StartActivity(typeof(CoreChecksActivity))));
+        Menu("Android tools", tools);
+    }
+
+    private void ShowTouchEditing()
+    {
+        if (simulation != null) return;
+        var actions = new List<(string,Action)>
+        {
+            ("Selection Tool", () => SetTool(CanvasTool.Select)),
+            ("Rectangle Selection", () => SetTool(CanvasTool.Marquee)),
+            ("Wire Tool", () => SetTool(CanvasTool.Wire)),
+            ("Place Component…", Palette)
+        };
+        if (canvas.SelectedIds.Count > 0)
+        {
+            actions.Add(("Properties…", Properties));
+            actions.Add(("Clear Selection", () => SelectObjects([], true)));
+        }
+        Menu("Touch editing", actions);
+    }
+
+    private void ShowSimulationTools()
+    {
+        var actions = new List<(string,Action)> { ("Logical Circuits…", ShowActiveCircuitBrowser) };
+        if (simulation != null)
+            actions.Add(("Clock Step", () => { simulation?.Tick(); SignalsChanged(); }));
+        actions.Add(((automaticClock ? "✓  " : "") + "Automatic Clock", ToggleClock));
+        actions.Add(("Signal table", () => instruments.DesktopTruth(document, VisibleSheet.Id)));
+        if (simulation != null)
+            actions.Add(("Current circuit waveforms", () => instruments.DesktopScope(document, VisibleSheet.Id, simulation)));
+        Menu("Simulation", actions);
+    }
+
+    private void ShowWorkspaceTools() => Menu("Workspace", new (string,Action)[]
+    {
+        ("Project Panel", ToggleProjectPane),
+        ("Zoom to Fit", () => canvas.FitToContent()),
+        ("Zoom In", () => canvas.ZoomBy(1.25f)),
+        ("Zoom Out", () => canvas.ZoomBy(.8f)),
+        ("Screen orientation…", DesktopOptions)
+    });
+
+    private void ShowDesktopHelp() => Message("LogicCircuit Help",
+        "To create or open a project, tap File. Select a component in the Project panel and tap the grid to place it. Drag a component to move it.\n\n" +
+        "With the Selection Tool active, tap an empty spot, then touch and drag to select a rectangle. Touch and hold a selected component or wire to change its settings or delete it. Choose Edit → Undo to undo the change.\n\n" +
+        "Drag from a pin to draw a wire. To add another segment, drag from the open circle at its free end. With the Wire Tool, you can also tap the starting point, each bend, and the destination.\n\n" +
+        "Drag an empty area with one finger to pan. Pinch with two fingers to zoom. Open Tools → Options to change screen orientation. Tap Android tools… in Options, or touch and hold Tools, to find touch tools, step the clock, open examples, or run checks.\n\n" +
+        "Choose Circuit → Switch Power to start or stop the simulation. While it runs, tap buttons to operate them or open Tools → Oscilloscope to view probe waveforms.");
+
+    private void ShowDesktopTruth()
+    {
+        var sheet = VisibleSheet;
+        if (!sheet.Elements.Any(e => e.Kind == "InputPin") || !sheet.Elements.Any(e => e.Kind == "OutputPin"))
+        {
+            Message("Truth Table", "Add at least one input pin and one output pin to this logical circuit to generate a truth table.");
+            return;
+        }
+        instruments.DesktopTruth(document, sheet.Id, externalPinsOnly: true);
+    }
+
+    private void ChooseHdlFormat() => Menu("Export HDL", new (string,Action)[]
+    {
+        ("Verilog", () => instruments.DesktopExportHdl(document, VisibleSheet.Id, true)),
+        ("Nand2Tetris HDL", () => instruments.DesktopExportHdl(document, VisibleSheet.Id, false))
+    });
+
     private AlertDialog? desktopOptionsDialog;
     private void DesktopOptions() {
         if(desktopOptionsDialog?.IsShowing==true)return;
         var box=Form();
+        box.AddView(ActionButton("Android tools…", "Android tools…", () =>
+        {
+            desktopOptionsDialog?.Dismiss();
+            ShowAndroidTools();
+        }));
         var modes=Enum.GetValues<WorkbenchOrientation>();
-        box.AddView(Label("屏幕方向",13,Muted));
+        box.AddView(Label("Screen orientation",13,Muted));
         var orientation=SettingsSpinner(box,"Screen orientation",modes.Select(OrientationTitle).ToArray());
         orientation.SetSelection(Array.IndexOf(modes,workbenchOrientation));
-        var clock=new CheckBox(this){Text="运行时自动推进时钟",Checked=automaticClock};
+        var clock=new CheckBox(this){Text="Run clock automatically",Checked=automaticClock};
         box.AddView(clock);
-        var frequency=Input(box,"项目时钟频率（Hz）",ClockFrequency.ToString(CultureInfo.InvariantCulture));
+        var frequency=Input(box,"Project clock frequency (Hz)",ClockFrequency.ToString(CultureInfo.InvariantCulture));
         frequency.Enabled=simulation==null;
         var dialog=FormDialog("Options",box,()=>{
-            if(!int.TryParse(frequency.Text,out int hz)||hz is <1 or >50)throw new ArgumentException("频率须为 1–50 Hz。");
+            if(!int.TryParse(frequency.Text,out int hz)||hz is <1 or >50)throw new ArgumentException("Enter a frequency from 1 to 50 Hz.");
             if(simulation==null && hz!=ClockFrequency)
                 Edit(()=>document.SetProjectProperty("Frequency",hz.ToString(CultureInfo.InvariantCulture)));
             if(automaticClock!=clock.Checked) {automaticClock=clock.Checked; ScheduleClock();}
@@ -326,6 +402,6 @@ public sealed partial class MainActivity {
 internal sealed partial class EditorInstruments {
     internal void DesktopExportImage(CircuitDocument project,Guid sheet,CircuitSimulation? run)=>ExportPng(project,sheet,run);
     internal void DesktopExportHdl(CircuitDocument project,Guid sheet,bool verilog)=>ShowHdl(project,sheet,verilog);
-    internal void DesktopTruth(CircuitDocument project,Guid sheet)=>ShowTruthTable(project,sheet);
+    internal void DesktopTruth(CircuitDocument project,Guid sheet,bool externalPinsOnly=false)=>ShowTruthTable(project,sheet,externalPinsOnly);
     internal void DesktopScope(CircuitDocument project,Guid sheet,CircuitSimulation? run)=>ShowScope(project,sheet,run);
 }
