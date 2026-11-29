@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;

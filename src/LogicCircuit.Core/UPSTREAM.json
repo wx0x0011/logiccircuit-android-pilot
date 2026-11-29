@@ -151,7 +151,7 @@
         },
         {
           "local_path": "src/LogicCircuit.Core/Editor/DocumentSheet.cs",
-          "local_sha256": "d04b7ee621100b0e8be68143ffbfb0594a07930d952a60f5a5fc365a69369b0a"
+          "local_sha256": "053aa71650d06825949563003ad34e270c8193b1745b7738f2d3524bfb454748"
         },
         {
           "local_path": "src/LogicCircuit.Core/Editor/DocumentSelection.cs",
@@ -186,7 +186,7 @@
       "local_files": [
         {
           "local_path": "src/LogicCircuit.Core/Editor/Geometry.cs",
-          "local_sha256": "cf5969e2ab9ef8bb522ac106541c094aa37af2400298edca87aaf5a2bd98952f"
+          "local_sha256": "f05d7ca9f4524c3bdfbe03129f6e1375c391dd413c52d84295d0416ca009e6b5"
         }
       ],
       "upstream_references": [
@@ -216,15 +216,15 @@
       "local_files": [
         {
           "local_path": "src/LogicCircuit.Core/Editor/Simulation.cs",
-          "local_sha256": "80822f2629684d437cb4813b2198ca6a68b7f965477b2753202c4e96e6d47dc3"
+          "local_sha256": "cc76fb935a6b43cd900d61ab39e8d519a4890d516183383026df5583a2c82528"
         },
         {
           "local_path": "src/LogicCircuit.Core/Editor/SimulationCompiler.cs",
-          "local_sha256": "884a5a500578170aa18aa0d05a89ef77806a7794309dbcd2558cf0ed13696fdb"
+          "local_sha256": "ca4d40b3ae43724366918409a14cad18111c900ef84aec9eb81b03ec4f5c9e04"
         },
         {
           "local_path": "src/LogicCircuit.Core/Editor/SimulationFunctions.cs",
-          "local_sha256": "03a6cf3f6254c3a065344f302145bb39d4215f0d0d5c95dcb264d6372e6a3270"
+          "local_sha256": "b804839970d09e1047e20e067c5e43bde9bdbbd82cc4c9b6bf2c3fb372fcbe89"
         },
         {
           "local_path": "src/LogicCircuit.Core/Editor/DeviceMemory.cs",
@@ -263,23 +263,23 @@
       "local_files": [
         {
           "local_path": "src/LogicCircuit.Core/Editor/CircuitHdl.cs",
-          "local_sha256": "96835357fb213e09a4d44c077ef32940571ee1d157bd34a5793482a0ac84aa05"
+          "local_sha256": "c839e51ef3384a79f7217cef48008e273f285ccc5748565c527f16d47e23b216"
         },
         {
           "local_path": "src/LogicCircuit.Core/Editor/CircuitVerilog.cs",
-          "local_sha256": "afc0657a34e1045924c467d8294b3e860c8d6a46dc66cd2da9d37afc524a95e5"
+          "local_sha256": "110db848193e2b6f1407e45cbb85eb9694cac001687cbf004c765c0b3791ab35"
         },
         {
           "local_path": "src/LogicCircuit.Core/Editor/CircuitNand2Tetris.cs",
-          "local_sha256": "4c2ee3975bd19662915ffb51b000395128892ebf491d15efb77ac408f09305a4"
+          "local_sha256": "2bbf34eede988033ac43e29f92cfc7d2b67b527632645cd22cd793f5e4a827f7"
         },
         {
           "local_path": "src/LogicCircuit.Core/Editor/CombinationalDependencies.cs",
-          "local_sha256": "fe42ff7b4b615cf0b11ab5adfab5575b7f24906131390fc264dc5797b080955e"
+          "local_sha256": "d8d85ea0a6e854650dc111cb07dbcc0da88672ce17cb07d2f73ad560e088be74"
         },
         {
           "local_path": "src/LogicCircuit.Core/Editor/CircuitAnalysis.cs",
-          "local_sha256": "0dd3cf040e70a81e858a8fbf42b737b1940aa4881f6381448f6e07c847285981"
+          "local_sha256": "d19f73cb35bc7d1b532143afcef252a112c5aac115a4927f26e96a2fa173b7be"
         }
       ],
       "upstream_references": [

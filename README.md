@@ -53,4 +53,20 @@ Run the portable regression suite without a device using the .NET 10 SDK.
 dotnet run --project tests/LogicCircuit.Core.Checks/LogicCircuit.Core.Checks.csproj -c Release
 ```
 
-The upstream base is `eugenelepekhin/LogicCircuit` at commit `aec3418df0e5028ce9cb8fd947f2d21a3b058a5f`. The licensing notices cover the simulation code, original example files, sound, and scripting dependencies. [Upstream source](https://github.com/eugenelepekhin/LogicCircuit/tree/aec3418df0e5028ce9cb8fd947f2d21a3b058a5f) · [NOTICE](NOTICE) · [License](LICENSE)
+## License
+
+LogicCircuit for Android is distributed under the **GNU General Public License,
+version 3 only (`GPL-3.0-only`)**, starting with the licensing change dated
+2026-11-29. Unless a file or component states otherwise, the Android-port
+contributions in this repository use this license. See [LICENSE](LICENSE)
+for the complete terms. The program is provided without warranty.
+
+Upstream LogicCircuit code, retained adaptations and resources remain under
+Apache-2.0. Other bundled components retain their own licenses. Their copyright,
+source and license notices are preserved in [NOTICE](NOTICE),
+[LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt), and the third-party license files.
+Earlier revisions keep the licenses that accompanied them.
+
+The upstream base is `eugenelepekhin/LogicCircuit` at commit
+`aec3418df0e5028ce9cb8fd947f2d21a3b058a5f`.
+[Upstream source](https://github.com/eugenelepekhin/LogicCircuit/tree/aec3418df0e5028ce9cb8fd947f2d21a3b058a5f)

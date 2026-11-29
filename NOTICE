@@ -1,12 +1,27 @@
 LogicCircuit for Android
 
+Android port licensing
+Copyright (C) 2026 Rui and the LogicCircuit for Android contributors.
+As of 2026-11-29, this Android port as a whole is distributed under the
+GNU General Public License, version 3 only (GPL-3.0-only). The complete
+license is in LICENSE. Android-port contributions use GPL-3.0-only unless
+a file or component carries a separate license notice.
+
+This program is distributed without any warranty, including the implied
+warranties of merchantability or fitness for a particular purpose. See the
+GNU General Public License for details.
+
+Upstream LogicCircuit, retained Apache-2.0 adaptations, and third-party
+components keep their original licenses and attribution notices. Earlier
+versions remain available under the licenses that accompanied those versions.
+
 Original LogicCircuit work
 Copyright 2026 LogicCircuit.org.
 Upstream repository: https://github.com/eugenelepekhin/LogicCircuit
 Pinned upstream revision: aec3418df0e5028ce9cb8fd947f2d21a3b058a5f
 Upstream license: Apache License, Version 2.0
 The original notice is retained in upstream/License.txt. The license text is
-included in LICENSE. LogicCircuit for Android is an independent port.
+included in LICENSES/Apache-2.0.txt. LogicCircuit for Android is an independent port.
 
 The sources in src/LogicCircuit.Core/Upstream were extracted from the pinned
 revision. Their upstream file identities and modifications are recorded in
@@ -20,8 +35,16 @@ memory behavior and byte encoding, sensor timing, LED matrices and graphics
 arrays. Other Android-side work includes the native drawing canvas and controls,
 storage integration, playback, project editor, analysis and export tools, script
 host, regression checks, Gradle/.NET build integration, and documentation.
-Android port contributions are provided under Apache-2.0 unless they carry
-other license notices.
+The following adaptations retain their existing Apache-2.0 file notices:
+- src/LogicCircuit.Core/Editor/Geometry.cs
+- src/LogicCircuit.Core/Editor/DeviceMemory.cs
+- src/LogicCircuit.Core/Editor/DeviceSensor.cs
+- src/LogicCircuit.Core/Editor/DeviceLedMatrix.cs
+- src/LogicCircuit.Android/Editor/CircuitCanvas.DesktopGlyphs.cs
+- src/LogicCircuit.Android/Editor/DesktopMenuIcons.cs
+The extracted upstream files and separately attributed upstream resources
+below likewise retain Apache-2.0. These permissions and required notices
+are preserved when the Android application is distributed under GPL-3.0-only.
 
 Unmodified upstream resources included with the Android application
 

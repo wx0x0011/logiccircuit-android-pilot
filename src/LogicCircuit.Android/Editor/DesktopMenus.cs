@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 using Android.App;
 using Android.Content;
 using Android.Views;
@@ -168,6 +168,10 @@ public sealed partial class MainActivity {
                     divider,
                     Command("About", "About", () => Message(UiLanguage.Key("TitleAbout","About"), FormatUiText("LogicCircuit for Android {0}",
                         (PackageManager?.GetPackageInfo(PackageName!, global::Android.Content.PM.PackageManager.PackageInfoFlags.Of(0L))?.VersionName ?? "")) +
+                        "\n\nAndroid port: GNU GPL v3.0 only (GPL-3.0-only)" +
+                        "\nCopyright (C) 2026 Rui and the Android port contributors." +
+                        "\nNo warranty. Redistribution is permitted under GPL v3.0." +
+                        "\nhttps://www.gnu.org/licenses/gpl-3.0.html" +
                         "\n\n" + UiLanguage.Text("Desktop LogicCircuit by LogicCircuit.org.") + "\nApache License 2.0 · aec3418"))
                 ];
             default:

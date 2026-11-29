@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 namespace LogicCircuit.AndroidPilot;
 
 /// <summary>Grid locations are stored in the project; view translations are in screen pixels.</summary>
