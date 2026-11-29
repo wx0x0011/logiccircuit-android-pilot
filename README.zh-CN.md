@@ -1,3 +1,7 @@
-# LogicCircuit for Android
+# LogicCircuit 安卓版
 
-[Read the user and build guide in English.](docs/user-guide.md)
+0.3 版支持桌面版的 23 种界面语言。应用初次启动时跟随手机语言。要切换到简体中文，请打开 **Tools → Options → Language**，选择 **中文（简体）**，然后点击 **Apply**。之后可以在 **工具 → 选项 → 语言** 里改回英语，或选择 **跟随系统**。
+
+语言选择也适用于 IronPython 控制台。你在工程里写的名称、元件标签、笔记和脚本会保留原文。
+
+[编辑手势、仿真和构建指南（英文）](docs/user-guide.md)

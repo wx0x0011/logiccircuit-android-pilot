@@ -85,7 +85,7 @@ public sealed partial class MainActivity
             await Check("Initial state of a new workspace", () =>
             {
                 RequireDesktop(document.Name == "Circuit Project" && Sheet.Name == "Main" && Sheet.Elements.Count == 0, "Expected an empty Main circuit in Circuit Project.");
-                RequireDesktop(sheetCaption.Text == Sheet.Name && status.Text == "Ready." && !DesktopControl("Simulation power").Selected,
+                RequireDesktop(sheetCaption.Text == Sheet.Name && status.Text == UiLanguage.Text("Ready.") && !DesktopControl("Simulation power").Selected,
                     "The active circuit or initial status is incorrect.");
                 return Task.CompletedTask;
             });
@@ -100,6 +100,7 @@ public sealed partial class MainActivity
                 RevealDesktopControl(DesktopControl("File"));
             });
             await Check("Five desktop menus, Circuit icons, and keyboard shortcuts", CheckDesktopMenuViews);
+            await Check("Language choices, persisted selection, and cancellation", CheckLanguageChoices);
             await Check("Component palette presets", () => { VerifyPaletteDescriptors(); return Task.CompletedTask; });
             await Check("Project panel, component groups, and scrolling", async () =>
             {
@@ -109,10 +110,10 @@ public sealed partial class MainActivity
                 header.PerformClick();
                 RequireDesktop(!header.Selected, "The component group remained expanded.");
                 header.PerformClick();
-                RequireDesktop(header.Selected && DesktopControl("Sheet Main").IsShown, "The circuit or component group is unavailable.");
+                RequireDesktop(header.Selected && LocalizedControl(string.Format(UiLanguage.Text("Sheet {0}"),Sheet.Name)).IsShown, "The circuit or component group is unavailable.");
                 var scroll = (ScrollView)DesktopControl("Component palette");
                 scroll.ScrollTo(0, 0);
-                var and = DesktopControl("Place AND");
+                var and = LocalizedControl(PlacementLabel("AND"));
                 RevealDesktopControl(and);
                 await Task.Delay(100);
                 RequireDesktop(and.GetGlobalVisibleRect(new Rect()) && scroll.ScrollY > 0, "The component palette did not scroll to the AND gate.");
@@ -121,12 +122,12 @@ public sealed partial class MainActivity
             Guid buttonId = Guid.Empty;
             await Check("Tap to place a button with its selected properties", async () =>
             {
-                var check = (CheckBox)DesktopControl("Button Toggle");
+                var check = (CheckBox)LocalizedControl(UiLanguage.Text("Button")+" "+UiLanguage.Text("Toggle"));
                 RevealDesktopControl(check);
                 check.PerformClick();
-                var row = DesktopControl("Place Button");
+                var row = LocalizedControl(PlacementLabel("Button"));
                 row.PerformClick();
-                RequireDesktop(check.Checked && tool == CanvasTool.Place && status.Text == "Place Button", "The placement tool or button properties are incorrect.");
+                RequireDesktop(check.Checked && tool == CanvasTool.Place && status.Text == PlacementLabel("Button"), "The placement tool or button properties are incorrect.");
                 await CheckMenuDismissOnCanvas();
                 var x = canvas.Width * .30f; var y = canvas.Height * .32f;
                 var target = canvas.PaletteGridPoint(x,y);
@@ -141,7 +142,7 @@ public sealed partial class MainActivity
             await Check("Drag a constant from the palette and undo from the Edit menu", async () =>
             {
                 RequireDesktop(buttonId != Guid.Empty, "The previous check must place a button first.");
-                var row = DesktopControl("Place Constant");
+                var row = LocalizedControl(PlacementLabel("Constant"));
                 RevealDesktopControl(row);
                 await Task.Delay(160);
                 var source = new int[2]; var target = new int[2];
@@ -191,9 +192,106 @@ public sealed partial class MainActivity
         if (!ok) throw new InvalidOperationException(message);
     }
 
-    private View DesktopControl(string description) => DesktopControl(Window!.DecorView,description);
+    private async Task CheckLanguageChoices()
+    {
+        var service=(LocaleManager)GetSystemService(Context.LocaleService)!;
+        var tags=UiLanguage.Tags;
+        int persisted=UiLanguage.SelectionIndex(this);
+        string explicitTags=service.ApplicationLocales.ToLanguageTags();
+        string deviceTags=service.SystemLocales.ToLanguageTags();
+        string documentBefore=document.ToXml();
+        var originalDocument=document;
+        var originalSimulation=simulation;
+        var originalInstance=simulation?.CurrentInstance;
+        if(originalSimulation==null) CheckChooserCatalog();
+        var expectedRows=UiLanguage.Names.Append(UiLanguage.Text("Follow system")).ToArray();
+        RequireDesktop(tags.Length==23 && tags.Distinct().Count()==23 &&
+            tags[UiLanguage.Index(this)]==UiLanguage.Match(explicitTags.Length==0?deviceTags:explicitTags) &&
+            persisted==(service.ApplicationLocales.IsEmpty?tags.Length:UiLanguage.Index(this)),
+            "The saved language or system fallback does not match Android's locale service.");
+        foreach(var (requested,expected) in new[]{("zh-SG","zh-Hans"),("zh-Hant-TW,ja-JP","ja"),
+            ("pt","pt-BR"),("pt-AO","pt-PT"),("iw-IL","he"),("xx-YY","en")})
+            RequireDesktop(UiLanguage.Match(requested)==expected,"Incorrect language fallback for "+requested);
+        RequireDesktop(new DesktopMenuEntry("Open","CommandOpenRecent").DisplayLabel=="Open" &&
+            new DesktopMenuEntry("项目 / Projet","CommandOpenRecent").DisplayLabel=="项目 / Projet",
+            "The recent file menu translated a user-supplied name.");
 
-    private static View DesktopControl(View root,string description)
+        // Exercise the real Settings dialog without modifying the user's per-app or system locale.
+        for(int pass=0;pass<3;pass++)
+        {
+            await ChooseDesktopCommand("Tools","Options");
+            var dialog=desktopOptionsDialog ?? throw new InvalidOperationException("The language settings dialog did not open.");
+            await WaitForRuntimeLayout(dialog.Window!.DecorView);
+            var spinner=WalkDesktopViews(dialog.Window.DecorView).OfType<Spinner>()
+                .Single(v=>v.Tag?.ToString()=="desktop-language");
+            await WaitForRuntimeLayout(spinner);
+            RequireDesktop(spinner.Count==24 && spinner.SelectedItemPosition==persisted &&
+                (spinner.SelectedView as TextView)?.Text==expectedRows[persisted],"The picker did not restore its language label.");
+            View? recycled=null;
+            for(int i=0;i<spinner.Count;i++)
+            {
+                recycled=spinner.Adapter!.GetDropDownView(i,recycled,spinner);
+                RequireDesktop(spinner.GetItemAtPosition(i)?.ToString()==expectedRows[i] &&
+                    (recycled as TextView)?.Text==expectedRows[i],"Incorrect language row at position "+i);
+            }
+            int choice=(persisted+pass+1)%expectedRows.Length;
+            spinner.SetSelection(choice);
+            await WaitForRuntimeLayout(spinner);
+            RequireDesktop((spinner.SelectedView as TextView)?.Text==expectedRows[choice],"The selected language label did not update.");
+            RequireDesktop(UiLanguage.SelectionIndex(this)==persisted,"Selecting a language applied it before confirmation.");
+            dialog.GetButton((int)DialogButtonType.Negative)!.PerformClick();
+            await WaitForRuntimeLayout(workspace);
+            RequireDesktop(!dialog.IsShowing && desktopOptionsDialog==null &&
+                ReferenceEquals(document,originalDocument) && ReferenceEquals(simulation,originalSimulation) &&
+                ReferenceEquals(simulation?.CurrentInstance,originalInstance),"Cancel replaced the project or running circuit instance.");
+        }
+        RequireDesktop(service.ApplicationLocales.ToLanguageTags()==explicitTags && service.SystemLocales.ToLanguageTags()==deviceTags &&
+            document.ToXml()==documentBefore,"Cancel changed the app language, device language, or project.");
+    }
+
+    private static void CheckChooserCatalog()
+    {
+        var tags=UiLanguage.Tags;
+        foreach(string displayTag in tags)
+        {
+            string displayId=displayTag.Replace('-','_');
+            var names=UiLanguage.ChooserNames(displayTag);
+            RequireDesktop(names.Length==tags.Length,"Wrong number of language labels for "+displayTag);
+            for(int i=0;i<tags.Length;i++)
+            {
+                string id=tags[i].Replace('-','_');
+                string? native=global::Android.Icu.Util.ULocale.GetDisplayName(id,id);
+                string? translated=global::Android.Icu.Util.ULocale.GetDisplayName(id,displayId);
+                string label=names[i].Replace("\u2068","").Replace("\u2069","");
+                bool single=tags[i]=="en" || string.Equals(native,translated,StringComparison.OrdinalIgnoreCase);
+                RequireDesktop(!string.IsNullOrWhiteSpace(native) && !string.IsNullOrWhiteSpace(translated) &&
+                    label==(single?native:native+" - "+translated),"Incorrect native or translated language name for "+tags[i]+" in "+displayTag);
+            }
+            // The spinner owns its labels. Editing one returned array must leave later openings intact.
+            string first=names[0];
+            try
+            {
+                names[0]="";
+                var reopened=UiLanguage.ChooserNames(displayTag);
+                RequireDesktop(reopened[0]==first && names.Skip(1).SequenceEqual(reopened.Skip(1)),
+                    "Language labels changed between openings for "+displayTag);
+            }
+            finally { names[0]=first; }
+        }
+    }
+
+    private static string PlacementLabel(string component) =>
+        string.Format(UiLanguage.Text("Place {0}"),UiLanguage.Text(component));
+
+    private View LocalizedControl(string description) => FindDesktopControl(Window!.DecorView,description);
+
+    private View DesktopControl(string description) => DesktopHeadings.Contains(description)
+        ? LocalizedControl(UiLanguage.Key("MenuHeader"+description,description))
+        : DesktopControl(Window!.DecorView,description);
+
+    private static View DesktopControl(View root,string description) => FindDesktopControl(root,UiLanguage.Text(description));
+
+    private static View FindDesktopControl(View root,string description)
     {
         return WalkDesktopViews(root).FirstOrDefault(v => v.IsShown && v.ContentDescription == description)
             ?? throw new InvalidOperationException("Control unavailable: " + description);
@@ -260,7 +358,7 @@ public sealed partial class MainActivity
         var headings=menu!.GetChildAt(0) as LinearLayout;
         string[] expected={"File","Edit","Circuit","Tools","Help"};
         RequireDesktop(headings?.Orientation==global::Android.Widget.Orientation.Horizontal && Enumerable.Range(0,headings.ChildCount)
-            .Select(i=>headings.GetChildAt(i)!.ContentDescription).SequenceEqual(expected),"The top row must contain exactly the five desktop menus.");
+            .Select(i=>headings.GetChildAt(i)!.ContentDescription).SequenceEqual(expected.Select(h=>UiLanguage.Key("MenuHeader"+h,h))),"The top row must contain exactly the five desktop menus.");
         var footer=(View)power.Parent!;
         int usable=body.Height-body.PaddingTop-body.PaddingBottom;
         int oldWorkspace=usable-Dp(48)-Dp(42)-footer.Height;
@@ -282,7 +380,8 @@ public sealed partial class MainActivity
     private async Task ToggleTestSidebar(string title,bool hide)
     {
         await WaitForRuntimeLayout(workspace);
-        var caption=(TextView)DesktopControl(title);
+        title=UiLanguage.Key(title=="Project"?"CommandCircuitProject":"TitleRunningCircuit",title);
+        var caption=(TextView)LocalizedControl(title);
         string expected=hide?title:title+" ›";
         using var visible=new Rect();
         using var sheetBounds=new Rect();
@@ -298,7 +397,7 @@ public sealed partial class MainActivity
         RequireDesktop(projectPanel.Visibility==(hide?ViewStates.Gone:ViewStates.Visible) &&
             (hide?canvas.Width>width:canvas.Width<width) && canvas.Height==height,
             "Toggling the sidebar through its heading produced the wrong sidebar state or canvas size.");
-        var counterpart=(TextView)DesktopControl(title);
+        var counterpart=(TextView)LocalizedControl(title);
         RequireDesktop(counterpart.Text==(hide?title+" ›":title),"The sidebar toggle is missing after changing the panel state.");
         CheckCompactWorkspaceGeometry();
     }

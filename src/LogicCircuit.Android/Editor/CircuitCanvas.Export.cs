@@ -22,7 +22,7 @@ public sealed partial class CircuitCanvas
         using var surface = new Canvas(image);
         renderer.OnDraw(surface);
         if (!image.Compress(Bitmap.CompressFormat.Png!, 100, output))
-            throw new IOException("Could not encode the circuit image.");
+            throw new IOException(UiLanguage.Text("Could not encode the circuit image."));
     }
 
     private static (int Width, int Height) ExportDimensions(float gridWidth, float gridHeight)

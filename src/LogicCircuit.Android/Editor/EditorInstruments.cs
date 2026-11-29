@@ -54,14 +54,21 @@ internal sealed partial class EditorInstruments {
 
     public void Show(CircuitDocument document, Guid sheetId, CircuitSimulation? simulation) {
         new AlertDialog.Builder(activity)
-            .SetTitle("Instruments and Export")!
-            .SetItems(new[] { "Truth Table", "Oscilloscope", "Export Verilog", "Export Nand2Tetris HDL", "Export Sheet as PNG", "Python Console" }, (_, choice) => {
+            .SetTitle(UiLanguage.Text("Instruments and Export"))!
+            .SetItems(new[] {
+                UiLanguage.Key("CommandTruthTable", "Truth Table"),
+                UiLanguage.Key("CommandToolsOscilloscope", "Oscilloscope"),
+                UiLanguage.Text("Export Verilog"),
+                UiLanguage.Text("Export Nand2Tetris HDL"),
+                UiLanguage.Text("Export Sheet as PNG"),
+                UiLanguage.Key("CommandToolsIronPython", "Python Console")
+            }, (_, choice) => {
                 if (choice.Which == 0) ShowTruthTable(document, sheetId);
                 else if (choice.Which == 1) ShowScope(document, sheetId, simulation);
                 else if (choice.Which is 2 or 3) ShowHdl(document, sheetId, choice.Which == 2);
                 else if (choice.Which == 4) ExportPng(document, sheetId, simulation);
                 else ScriptConsoleActivity.Open(activity, document);
-            })!.SetNegativeButton("Close", (_, _) => {})!.Show();
+            })!.SetNegativeButton(UiLanguage.Key("TitleClose", "Close"), (_, _) => {})!.Show();
     }
 
     private int Dp(float value) => (int)(value * (activity.Resources?.DisplayMetrics?.Density ?? 1) + 0.5f);
@@ -71,9 +78,9 @@ internal sealed partial class EditorInstruments {
         var body = new LinearLayout(activity) { Orientation = Orientation.Vertical };
         body.SetPadding(Dp(16), Dp(8), Dp(16), 0);
         var pager = new LinearLayout(activity) { Orientation = Orientation.Horizontal };
-        var previous = new Button(activity) { Text = "Previous", Enabled = false };
-        var next = new Button(activity) { Text = "Next", Enabled = false };
-        var count = new TextView(activity) { Text = "Calculating…", Gravity = global::Android.Views.GravityFlags.Center };
+        var previous = new Button(activity) { Text = UiLanguage.Text("Previous"), Enabled = false };
+        var next = new Button(activity) { Text = UiLanguage.Text("Next"), Enabled = false };
+        var count = new TextView(activity) { Text = UiLanguage.Text("Calculating…"), Gravity = global::Android.Views.GravityFlags.Center };
         pager.AddView(previous);
         pager.AddView(count, new LinearLayout.LayoutParams(0, -2, 1));
         pager.AddView(next);
@@ -85,8 +92,8 @@ internal sealed partial class EditorInstruments {
         var scroll = new ScrollView(activity);
         scroll.AddView(horizontal);
         body.AddView(scroll, new LinearLayout.LayoutParams(-1, Dp(300)));
-        var dialog = new AlertDialog.Builder(activity).SetTitle("Truth Table")!.SetView(body)!
-            .SetPositiveButton("Close", (_, _) => {})!.Show()!;
+        var dialog = new AlertDialog.Builder(activity).SetTitle(UiLanguage.Key("CommandTruthTable", "Truth Table"))!.SetView(body)!
+            .SetPositiveButton(UiLanguage.Key("TitleClose", "Close"), (_, _) => {})!.Show()!;
         var cancellation = new CancellationTokenSource();
         dialog.DismissEvent += (_, _) => cancellation.Cancel();
         CircuitTruthTable? table = null;
@@ -118,7 +125,7 @@ internal sealed partial class EditorInstruments {
         if (simulation != null && (!ReferenceEquals(observedInstance,simulation.CurrentInstance) || !ReferenceEquals(observed, simulation) || observedSheet != sheetId))
             Sample(document, sheetId, simulation);
         if (simulation == null || !simulation.IsValid || observedSheet != sheetId || sheetTrace.Channels.Count == 0) {
-            Message("Oscilloscope", simulation?.Error ?? "Place a probe or an output on the sheet, then start the simulation.");
+            Message(UiLanguage.Key("CommandToolsOscilloscope", "Oscilloscope"), simulation?.Error ?? UiLanguage.Text("Place a probe or an output on the sheet, then start the simulation."));
             return;
         }
         OpenScope();
@@ -138,7 +145,7 @@ internal sealed partial class EditorInstruments {
             activity.StartActivityForResult(picker, SaveExportRequest);
         } catch (Exception e) {
             File.Delete(path);
-            Message("Export failed", e.Message);
+            Message(UiLanguage.Text("Export failed"), e.Message);
         }
     }
 
@@ -148,12 +155,12 @@ internal sealed partial class EditorInstruments {
         try {
             if (result == Result.Ok && data?.Data is { } uri) {
                 using var input = File.OpenRead(path);
-                using var output = activity.ContentResolver!.OpenOutputStream(uri, "wt") ?? throw new IOException("Could not write to the selected location.");
+                using var output = activity.ContentResolver!.OpenOutputStream(uri, "wt") ?? throw new IOException(UiLanguage.Text("Could not write to the selected location."));
                 input.CopyTo(output);
                 output.Flush();
-                Toast.MakeText(activity, "Export complete.", ToastLength.Short)?.Show();
+                Toast.MakeText(activity, UiLanguage.Text("Export complete."), ToastLength.Short)?.Show();
             }
-        } catch (Exception e) { Message("Export failed", e.Message); }
+        } catch (Exception e) { Message(UiLanguage.Text("Export failed"), e.Message); }
         finally { File.Delete(path); }
         return true;
     }
@@ -165,7 +172,7 @@ internal sealed partial class EditorInstruments {
 
     private void ShowHdl(CircuitDocument document, Guid sheetId, bool verilog) {
         try {
-            var sheet = document.FindSheet(sheetId) ?? throw new InvalidDataException("Sheet not found.");
+            var sheet = document.FindSheet(sheetId) ?? throw new InvalidDataException(UiLanguage.Text("Sheet not found."));
             var files = verilog ? null : CircuitNand2Tetris.ExportProject(document, sheetId);
             string source = verilog ? CircuitVerilog.Export(document, sheetId) : CircuitNand2Tetris.Export(document, sheetId);
             string title = verilog ? "Verilog" : "Nand2Tetris HDL";
@@ -188,18 +195,18 @@ internal sealed partial class EditorInstruments {
             var scroll = new ScrollView(activity);
             var horizontal = new HorizontalScrollView(activity);
             horizontal.AddView(text); scroll.AddView(horizontal);
-            new AlertDialog.Builder(activity).SetTitle(archive ? $"{title} · {files!.Count} files" : title)!.SetView(scroll)!
-                .SetNegativeButton("Close", (_, _) => {})!
-                .SetPositiveButton(archive ? "Save ZIP" : "Save", (_, _) => SaveAs(fileName,
+            new AlertDialog.Builder(activity).SetTitle(archive ? string.Format(UiLanguage.Text("{0} · {1} files"), title, files!.Count) : title)!.SetView(scroll)!
+                .SetNegativeButton(UiLanguage.Key("TitleClose", "Close"), (_, _) => {})!
+                .SetPositiveButton(archive ? UiLanguage.Text("Save ZIP") : UiLanguage.Key("CommandFileSave", "Save"), (_, _) => SaveAs(fileName,
                     archive ? "application/zip" : "text/plain", Write))!
-                .SetNeutralButton("Copy", (_, _) => {
+                .SetNeutralButton(UiLanguage.Key("CommandEditCopy", "Copy"), (_, _) => {
                     var clipboard = (ClipboardManager?)activity.GetSystemService(Context.ClipboardService);
                     if (clipboard != null) clipboard.PrimaryClip = ClipData.NewPlainText(title, source);
                 })!.Show();
-        } catch (Exception e) { Message("Could not export HDL", e.Message); }
+        } catch (Exception e) { Message(UiLanguage.Text("Could not export HDL"), e.Message); }
     }
 
     private void Message(string title, string message) =>
-        new AlertDialog.Builder(activity).SetTitle(title)!.SetMessage(message)!.SetPositiveButton("OK", (_, _) => {})!.Show();
+        new AlertDialog.Builder(activity).SetTitle(title)!.SetMessage(message)!.SetPositiveButton(UiLanguage.Key("TitleOK", "OK"), (_, _) => {})!.Show();
 
 }

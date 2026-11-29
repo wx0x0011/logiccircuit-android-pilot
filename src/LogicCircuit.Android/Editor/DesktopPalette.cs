@@ -54,7 +54,7 @@ public sealed partial class MainActivity
     private View BuildDesktopPalette()
     {
         var scroll=new ScrollView(this) { FillViewport=false, VerticalScrollBarEnabled=true,
-            ContentDescription="Component palette" };
+            ContentDescription=UiLanguage.Text("Component palette") };
         scroll.SetBackgroundColor(CatalogFill);
         paletteScroll=scroll;
         paletteBody=new LinearLayout(this) { Orientation=Orientation.Vertical, FocusableInTouchMode=true };
@@ -90,14 +90,15 @@ public sealed partial class MainActivity
 
     private LinearLayout PaletteGroup(string name)
     {
-        var header=new LinearLayout(this){Orientation=Orientation.Horizontal,ContentDescription=name};
+        string title=UiLanguage.Text(name);
+        var header=new LinearLayout(this){Orientation=Orientation.Horizontal,ContentDescription=title};
         header.SetGravity(GravityFlags.CenterVertical);
         header.SetPadding(Dp(3),0,Dp(1),0);
         header.Background=CatalogTile(CatalogFill);
         header.Clickable=true; header.Focusable=true;
         var expander=new PaletteExpander(this);
         header.AddView(expander,new LinearLayout.LayoutParams(Dp(19),Dp(23)));
-        var caption=CatalogText(name,13,true);
+        var caption=CatalogText(title,13,true);
         caption.SetTextColor(Color.Rgb(100,100,100));
         caption.SetPadding(Dp(3),0,0,0);
         header.AddView(caption,new LinearLayout.LayoutParams(0,-1,1));
@@ -164,7 +165,7 @@ public sealed partial class MainActivity
         var icon = new PaletteGlyphView(this,source.PreviewSymbol);
         row.AddView(icon,new LinearLayout.LayoutParams(Dp(smallPalette?45:69),Dp(40)));
         row.AddView(CatalogText(source.Name,13),new LinearLayout.LayoutParams(0,-2,1));
-        row.ContentDescription="Sheet "+source.Name;
+        row.ContentDescription=string.Format(UiLanguage.Text("Sheet {0}"),source.Name);
         PaletteGestures(row,icon,source.Name,()=>{ if(source.Id!=Sheet.Id)SelectSheet(source); },
             ()=>source.Id==Sheet.Id ? null : new PaletteDrag(Sheet,null,source.Id,null,icon.Symbol));
         sheetRows[source.Id]=(row,icon);
@@ -186,14 +187,15 @@ public sealed partial class MainActivity
         var row=PaletteRow();
         var values=Settings(part);
         var icon=new PaletteGlyphView(this,()=>InstantiatePalettePart(CircuitDocument.New().ActiveSheet,part,values,new(0,0)));
-        var name=CatalogText(part.Title,smallPalette?10:12);
+        string partTitle=UiLanguage.Text(part.Title);
+        var name=CatalogText(partTitle,smallPalette?10:12);
         var iconColumn=new LinearLayout(this){ Orientation=Orientation.Vertical };
         iconColumn.SetGravity(GravityFlags.Center);
         int iconWidth=smallPalette?43:61;
         if (part.Kind=="TextNote")
         {
-            var line1=CatalogText("Text",15); line1.SetTypeface(Typeface.Serif,TypefaceStyle.Bold);
-            var line2=CatalogText("Note",13); line2.SetTypeface(Typeface.Serif,TypefaceStyle.Italic);
+            var line1=CatalogText(UiLanguage.Key("CaptionTextNote1","Text"),15); line1.SetTypeface(Typeface.Serif,TypefaceStyle.Bold);
+            var line2=CatalogText(UiLanguage.Key("CaptionTextNote2","Note"),13); line2.SetTypeface(Typeface.Serif,TypefaceStyle.Italic);
             iconColumn.AddView(line1); iconColumn.AddView(line2);
         }
         else iconColumn.AddView(icon,new LinearLayout.LayoutParams(-1,Dp(part.Options.Length>0?32:37)));
@@ -214,8 +216,8 @@ public sealed partial class MainActivity
             name.SetPadding(Dp(3),0,0,0);
             row.AddView(name,part.Options.Length==0 ? new LinearLayout.LayoutParams(0,-2,1) : new LinearLayout.LayoutParams(Dp(64),-2));
         }
-        row.ContentDescription="Place "+part.Title;
-        PaletteGestures(row,iconColumn,part.Title,()=>{
+        row.ContentDescription=string.Format(UiLanguage.Text("Place {0}"),partTitle);
+        PaletteGestures(row,iconColumn,partTitle,()=>{
             if (simulation==null && !invalidParts.Contains(part.Kind)) ChoosePart(part.Kind,null);
         },()=>invalidParts.Contains(part.Kind) ? null :
             new PaletteDrag(Sheet,part.Kind,null,new Dictionary<string,string>(values),icon.Symbol));

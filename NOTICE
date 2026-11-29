@@ -38,6 +38,13 @@ above. They were rendered from the original XAML at five Android densities.
 The command-to-icon assignments follow Sources/LogicCircuit/MainFrame.xaml.cs
 and Sources/LogicCircuit/Editor/Editor.cs.
 
+The desktop UI language catalog is derived from
+Sources/LogicCircuit/Properties/Resources*.resx at the same Apache-2.0
+revision. The release language order comes from Sources/LogicCircuit/App.xaml.cs.
+The port removes WPF keyboard access markers from display labels and uses
+the original localized Export Image dialog title for its Simplified Chinese
+menu command.
+
 The Android half-adder example and PhonePeripherals regression fixture were
 constructed for this port.
 

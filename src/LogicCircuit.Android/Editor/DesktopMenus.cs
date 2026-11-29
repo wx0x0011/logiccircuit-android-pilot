@@ -15,6 +15,50 @@ internal sealed record DesktopMenuEntry(string Label, string? Command = null, Ac
 {
     internal static DesktopMenuEntry Divider { get; } = new("", Enabled: false);
     internal bool IsDivider => ReferenceEquals(this, Divider);
+    internal string DisplayLabel => Command switch
+    {
+        "CommandOpenRecent" => Label, // The document name belongs to the user.
+        null when Children != null => SubmenuLabel(Label),
+        null => Label,
+        "CommandNew" => UiLanguage.Key("CommandFileNew", Label),
+        "CommandOpen" => UiLanguage.Key("CommandFileOpen", Label),
+        "CommandSave" => UiLanguage.Key("CommandFileSave", Label),
+        "CommandSaveAs" => UiLanguage.Key("CommandFileSaveAs", Label),
+        "CommandImport" => UiLanguage.Key("CommandFileFileImport", Label),
+        "CommandExportImage" => UiLanguage.Key("CommandFileExportImage", Label),
+        "CommandExportHdl" => UiLanguage.Key("CommandFileExportHdl", Label),
+        "CommandClose" => UiLanguage.Key("CommandFileClose", Label),
+        "CommandUndo" => UiLanguage.Key("CommandEditUndo", Label),
+        "CommandRedo" => UiLanguage.Key("CommandEditRedo", Label),
+        "CommandCut" => UiLanguage.Key("CommandEditCut", Label),
+        "CommandCopy" => UiLanguage.Key("CommandEditCopy", Label),
+        "CommandPaste" => UiLanguage.Key("CommandEditPaste", Label),
+        "CommandDelete" => UiLanguage.Key("CommandEditDelete", Label),
+        "CommandSelectAll" => UiLanguage.Key("CommandEditSelectAll", Label),
+        "CommandSelectAllWires" => UiLanguage.Key("CommandEditSelectAllWires", Label),
+        "CommandSelectFreeWires" => UiLanguage.Key("CommandEditSelectFreeWires", Label),
+        "CommandSelectHiddenWires" => UiLanguage.Key("CommandEditSelectHiddenWires", Label),
+        "CommandSelectFloatingSymbols" => UiLanguage.Key("CommandEditSelectFloatingSymbols", Label),
+        "CommandSelectAllButWires" => UiLanguage.Key("CommandEditSelectAllButWires", Label),
+        "CommandUnselectAllWires" => UiLanguage.Key("CommandEditUnselectAllWires", Label),
+        "CommandUnselectAllButWires" => UiLanguage.Key("CommandEditUnselectAllButWires", Label),
+        "CommandSelectAllProbes" => UiLanguage.Key("CommandEditSelectAllProbes", Label),
+        "CommandSelectAllProbesWithWire" => UiLanguage.Key("CommandEditSelectAllProbesWithWire", Label),
+        "CommandRotateLeft" => UiLanguage.Key("CommandEditRotateLeft", Label),
+        "CommandRotateRight" => UiLanguage.Key("CommandEditRotateRight", Label),
+        "CommandFind" => UiLanguage.Key("CommandEditFind", Label),
+        "CommandPower" => UiLanguage.Key("CommandCircuitPower", Label),
+        "CommandReport" => UiLanguage.Key("CommandToolsReport", Label),
+        "CommandOscilloscope" => UiLanguage.Key("CommandToolsOscilloscope", Label),
+        "CommandIronPython" => UiLanguage.Key("CommandToolsIronPython", Label),
+        "CommandOptions" => UiLanguage.Key("CommandToolsOptions", Label),
+        "CommandHelp" => UiLanguage.Key("CommandHelpView", Label),
+        "CommandAbout" => UiLanguage.Key("CommandHelpAbout", Label),
+        _ => UiLanguage.Key(Command, Label)
+    };
+
+    internal static string SubmenuLabel(string label) =>
+        UiLanguage.Key(label == "Open Recent" ? "CommandFileOpenRecent" : "MenuHeader" + label, label);
 }
 
 public sealed partial class MainActivity {
@@ -98,12 +142,12 @@ public sealed partial class MainActivity {
                 return [
                     Command("CircuitProject", "Project", ProjectProperties, editing),
                     Command("CircuitCurrent", "Logical Circuit", SheetProperties, editing),
-                    Command("CircuitNew", "New Logical Circuit", () => NameDialog("New Logical Circuit", "", name => Edit(() =>
+                    Command("CircuitNew", "New Logical Circuit", () => NameDialog(UiLanguage.Key("CommandCircuitNew", "New Logical Circuit"), "", name => Edit(() =>
                     {
                         document.ActiveSheet = document.AddSheet(name);
                         canvas.SelectedId = null;
                     })), editing),
-                    Command("CircuitDelete", "Delete Current Circuit", () => ConfirmDeletion($"Delete “{Sheet.Name}”?",
+                    Command("CircuitDelete", "Delete Current Circuit", () => ConfirmDeletion(FormatUiText("Delete “{0}”?",Sheet.Name),
                         () => Edit(() => document.DeleteSheet(Sheet.Id))), editing && document.Sheets.Count > 1),
                     Command("CircuitUsage", "Used By...", ShowCircuitUsage, editing),
                     Command("Find", "Find", SearchDialog, editing, "Ctrl+F"),
@@ -116,15 +160,15 @@ public sealed partial class MainActivity {
                     Command("Report", "Project Report", ShowDesktopReport),
                     Command("Oscilloscope", "Oscilloscope", () => instruments.OpenDesktopProbeScope(simulation!), instruments.CanOpenDesktopScope(simulation)),
                     Command("IronPython", "IronPython Console", () => ScriptConsoleActivity.Open(this, document)),
-                    Command("Options", "Options", DesktopOptions, editing)
+                    Command("Options", "Options", DesktopOptions)
                 ];
             case "Help":
                 return [
                     Command("Help", "View Help", ShowDesktopHelp, shortcut: "F1"),
                     divider,
-                    Command("About", "About", () => Message("About", "LogicCircuit for Android " +
-                        (PackageManager?.GetPackageInfo(PackageName!, global::Android.Content.PM.PackageManager.PackageInfoFlags.Of(0L))?.VersionName ?? "") +
-                        "\n\nDesktop LogicCircuit by LogicCircuit.org.\nApache License 2.0 · aec3418"))
+                    Command("About", "About", () => Message(UiLanguage.Key("TitleAbout","About"), FormatUiText("LogicCircuit for Android {0}",
+                        (PackageManager?.GetPackageInfo(PackageName!, global::Android.Content.PM.PackageManager.PackageInfoFlags.Of(0L))?.VersionName ?? "")) +
+                        "\n\n" + UiLanguage.Text("Desktop LogicCircuit by LogicCircuit.org.") + "\nApache License 2.0 · aec3418"))
                 ];
             default:
                 return [];
@@ -158,7 +202,9 @@ public sealed partial class MainActivity {
         if(simulation!=null || ids.Length==0)return;
         clipboard=Sheet.CopySelection(ids);
         if(cut) DeleteSelection();
-        Notify($"{(cut ? "Cut" : "Copied")} {ids.Length} {(ids.Length == 1 ? "object" : "objects")}.");
+        Notify(cut
+            ? (ids.Length==1 ? UiLanguage.Text("Cut 1 object.") : FormatUiText("Cut {0} objects.",ids.Length))
+            : (ids.Length==1 ? UiLanguage.Text("Copied 1 object.") : FormatUiText("Copied {0} objects.",ids.Length)));
     }
     private void PasteAtPoint() {
         if(simulation!=null || clipboard==null)return;
@@ -255,16 +301,16 @@ public sealed partial class MainActivity {
     private void ShowCircuitUsage() {
         var hits=document.Sheets.SelectMany(s=>s.Elements.Where(e=>e.Kind=="Subcircuit" && e.DefinitionId==Sheet.Id)
             .Select(e=>(s,e))).ToArray();
-        if(hits.Length==0){Message("Logical Circuit Usage",$"Name: {Sheet.Name}\n\nThis logical circuit is not used anywhere.");return;}
-        Menu("Logical Circuit Usage",hits.Select(hit=>(hit.s.Name+"  ("+hit.e.Position.X+", "+hit.e.Position.Y+")",
-            (Action)(()=>{SelectSheet(hit.s);canvas.Reveal(hit.e.Id);}))).ToList(), $"Name: {Sheet.Name}");
+        if(hits.Length==0){Message(UiLanguage.Key("TitleCircuitUsage","Logical Circuit Usage"),UiLanguage.Key("TitleName","Name:")+" "+Sheet.Name+"\n\n"+UiLanguage.Key("MessageNotUsed","This logical circuit is not used anywhere."));return;}
+        Menu(UiLanguage.Key("TitleCircuitUsage","Logical Circuit Usage"),hits.Select(hit=>(hit.s.Name+"  ("+hit.e.Position.X+", "+hit.e.Position.Y+")",
+            (Action)(()=>{SelectSheet(hit.s);canvas.Reveal(hit.e.Id);}))).ToList(), UiLanguage.Key("TitleName","Name:")+" "+Sheet.Name);
     }
     private void ShowDesktopReport() {
         var counts=new Dictionary<Guid,Dictionary<string,BigInteger>>();
         var active=new HashSet<Guid>();
         Dictionary<string,BigInteger> Tally(CircuitSheet sheet) {
             if(counts.TryGetValue(sheet.Id,out var known))return known;
-            if(active.Count>=256 || !active.Add(sheet.Id))throw new InvalidDataException("The circuit hierarchy is too deep or contains a recursive reference.");
+            if(active.Count>=256 || !active.Add(sheet.Id))throw new InvalidDataException(UiLanguage.Text("The circuit hierarchy is too deep or contains a recursive reference."));
             var tally=new Dictionary<string,BigInteger>();
             foreach(var part in sheet.Elements) {
                 if(part.Kind=="Subcircuit" && document.FindSheet(part.DefinitionId) is {} child)
@@ -285,25 +331,25 @@ public sealed partial class MainActivity {
         var report=new StringBuilder().AppendLine(document.Name);
         string description=document.GetProperty("Note");
         if(!string.IsNullOrWhiteSpace(description))report.AppendLine(description);
-        report.AppendLine($"Logical circuits: {document.Sheets.Count} · Categories: {categories}\nComponents: {projectParts} · Wire segments: {projectWires}")
+        report.AppendLine(FormatUiText("Logical circuits: {0} · Categories: {1}\nComponents: {2} · Wire segments: {3}",document.Sheets.Count,categories,projectParts,projectWires))
             .AppendLine().AppendLine(root.Name)
-            .AppendLine($"Components: {root.Elements.Count(e=>e.Kind!="TextNote")} · Wire segments: {root.Wires.Count}")
-            .AppendLine($"Distinct logical circuits in this hierarchy: {counts.Count}").AppendLine();
+            .AppendLine(FormatUiText("Components: {0} · Wire segments: {1}",root.Elements.Count(e=>e.Kind!="TextNote"),root.Wires.Count))
+            .AppendLine(FormatUiText("Distinct logical circuits in this hierarchy: {0}",counts.Count)).AppendLine();
         foreach(var pair in inventory.OrderBy(p=>p.Key,StringComparer.CurrentCulture))
             report.Append(pair.Key).Append("    ").AppendLine(pair.Value.ToString(CultureInfo.InvariantCulture));
-        Message("Project Report",report.ToString().TrimEnd());
+        Message(UiLanguage.Key("CommandToolsReport", "Project Report"),report.ToString().TrimEnd());
     }
     private void ToggleClock() {automaticClock=!automaticClock;ScheduleClock();}
     private void ShowAndroidTools()
     {
         if (busy) return;
         var tools = new List<(string,Action)>();
-        if (simulation == null) tools.Add(("Touch editing", ShowTouchEditing));
-        tools.Add(("Simulation", ShowSimulationTools));
-        tools.Add(("Workspace", ShowWorkspaceTools));
-        tools.Add(("Examples", ExamplesMenu));
-        tools.Add(("Core Checks", () => StartActivity(typeof(CoreChecksActivity))));
-        Menu("Android tools", tools);
+        if (simulation == null) tools.Add((UiLanguage.Text("Touch editing"), ShowTouchEditing));
+        tools.Add((UiLanguage.Text("Simulation"), ShowSimulationTools));
+        tools.Add((UiLanguage.Text("Workspace"), ShowWorkspaceTools));
+        tools.Add((UiLanguage.Text("Examples"), ExamplesMenu));
+        tools.Add((UiLanguage.Text("Core Checks"), () => StartActivity(typeof(CoreChecksActivity))));
+        Menu(UiLanguage.Text("Android tools"), tools);
     }
 
     private void ShowTouchEditing()
@@ -311,59 +357,59 @@ public sealed partial class MainActivity {
         if (simulation != null) return;
         var actions = new List<(string,Action)>
         {
-            ("Selection Tool", () => SetTool(CanvasTool.Select)),
-            ("Rectangle Selection", () => SetTool(CanvasTool.Marquee)),
-            ("Wire Tool", () => SetTool(CanvasTool.Wire)),
-            ("Place Component…", Palette)
+            (UiLanguage.Text("Selection Tool"), () => SetTool(CanvasTool.Select)),
+            (UiLanguage.Text("Rectangle Selection"), () => SetTool(CanvasTool.Marquee)),
+            (UiLanguage.Text("Wire Tool"), () => SetTool(CanvasTool.Wire)),
+            (UiLanguage.Text("Place Component…"), Palette)
         };
         if (canvas.SelectedIds.Count > 0)
         {
-            actions.Add(("Properties…", Properties));
-            actions.Add(("Clear Selection", () => SelectObjects([], true)));
+            actions.Add((UiLanguage.Text("Properties…"), Properties));
+            actions.Add((UiLanguage.Text("Clear Selection"), () => SelectObjects([], true)));
         }
-        Menu("Touch editing", actions);
+        Menu(UiLanguage.Text("Touch editing"), actions);
     }
 
     private void ShowSimulationTools()
     {
-        var actions = new List<(string,Action)> { ("Logical Circuits…", ShowActiveCircuitBrowser) };
+        var actions = new List<(string,Action)> { (UiLanguage.Text("Logical Circuits…"), ShowActiveCircuitBrowser) };
         if (simulation != null)
-            actions.Add(("Clock Step", () => { simulation?.Tick(); SignalsChanged(); }));
-        actions.Add(((automaticClock ? "✓  " : "") + "Automatic Clock", ToggleClock));
-        actions.Add(("Signal table", () => instruments.DesktopTruth(document, VisibleSheet.Id)));
+            actions.Add((UiLanguage.Text("Clock Step"), () => { simulation?.Tick(); SignalsChanged(); }));
+        actions.Add(((automaticClock ? "✓  " : "") + UiLanguage.Text("Automatic Clock"), ToggleClock));
+        actions.Add((UiLanguage.Text("Signal table"), () => instruments.DesktopTruth(document, VisibleSheet.Id)));
         if (simulation != null)
-            actions.Add(("Current circuit waveforms", () => instruments.DesktopScope(document, VisibleSheet.Id, simulation)));
-        Menu("Simulation", actions);
+            actions.Add((UiLanguage.Text("Current circuit waveforms"), () => instruments.DesktopScope(document, VisibleSheet.Id, simulation)));
+        Menu(UiLanguage.Text("Simulation"), actions);
     }
 
-    private void ShowWorkspaceTools() => Menu("Workspace", new (string,Action)[]
+    private void ShowWorkspaceTools() => Menu(UiLanguage.Text("Workspace"), new (string,Action)[]
     {
-        ("Project Panel", ToggleProjectPane),
-        ("Zoom to Fit", () => canvas.FitToContent()),
-        ("Zoom In", () => canvas.ZoomBy(1.25f)),
-        ("Zoom Out", () => canvas.ZoomBy(.8f)),
-        ("Screen orientation…", DesktopOptions)
+        (UiLanguage.Text("Project Panel"), ToggleProjectPane),
+        (UiLanguage.Text("Zoom to Fit"), () => canvas.FitToContent()),
+        (UiLanguage.Text("Zoom In"), () => canvas.ZoomBy(1.25f)),
+        (UiLanguage.Text("Zoom Out"), () => canvas.ZoomBy(.8f)),
+        (UiLanguage.Text("Screen orientation…"), DesktopOptions)
     });
 
-    private void ShowDesktopHelp() => Message("LogicCircuit Help",
-        "To create or open a project, tap File. Select a component in the Project panel and tap the grid to place it. Drag a component to move it.\n\n" +
-        "With the Selection Tool active, tap an empty spot, then touch and drag to select a rectangle. Touch and hold a selected component or wire to change its settings or delete it. Choose Edit → Undo to undo the change.\n\n" +
-        "Drag from a pin to draw a wire. To add another segment, drag from the open circle at its free end. With the Wire Tool, you can also tap the starting point, each bend, and the destination.\n\n" +
-        "Drag an empty area with one finger to pan. Pinch with two fingers to zoom. Open Tools → Options to change screen orientation. Tap Android tools… in Options, or touch and hold Tools, to find touch tools, step the clock, open examples, or run checks.\n\n" +
-        "Choose Circuit → Switch Power to start or stop the simulation. While it runs, tap buttons to operate them or open Tools → Oscilloscope to view probe waveforms.");
+    private void ShowDesktopHelp() => Message(UiLanguage.Text("LogicCircuit Help"),
+        UiLanguage.Text("To create or open a project, tap File. Select a component in the Project panel and tap the grid to place it. Drag a component to move it.") + "\n\n" +
+        UiLanguage.Text("With the Selection Tool active, tap an empty spot, then touch and drag to select a rectangle. Touch and hold a selected component or wire to change its settings or delete it. Choose Edit → Undo to undo the change.") + "\n\n" +
+        UiLanguage.Text("Drag from a pin to draw a wire. To add another segment, drag from the open circle at its free end. With the Wire Tool, you can also tap the starting point, each bend, and the destination.") + "\n\n" +
+        UiLanguage.Text("Drag an empty area with one finger to pan. Pinch with two fingers to zoom. Open Tools → Options to change screen orientation. Tap Android tools… in Options, or touch and hold Tools, to find touch tools, step the clock, open examples, or run checks.") + "\n\n" +
+        UiLanguage.Text("Choose Circuit → Switch Power to start or stop the simulation. While it runs, tap buttons to operate them or open Tools → Oscilloscope to view probe waveforms."));
 
     private void ShowDesktopTruth()
     {
         var sheet = VisibleSheet;
         if (!sheet.Elements.Any(e => e.Kind == "InputPin") || !sheet.Elements.Any(e => e.Kind == "OutputPin"))
         {
-            Message("Truth Table", "Add at least one input pin and one output pin to this logical circuit to generate a truth table.");
+            Message(UiLanguage.Key("CommandTruthTable", "Truth Table"), UiLanguage.Text("Add at least one input pin and one output pin to this logical circuit to generate a truth table."));
             return;
         }
         instruments.DesktopTruth(document, sheet.Id, externalPinsOnly: true);
     }
 
-    private void ChooseHdlFormat() => Menu("Export HDL", new (string,Action)[]
+    private void ChooseHdlFormat() => Menu(UiLanguage.Key("TitleExportHdl", "Export HDL"), new (string,Action)[]
     {
         ("Verilog", () => instruments.DesktopExportHdl(document, VisibleSheet.Id, true)),
         ("Nand2Tetris HDL", () => instruments.DesktopExportHdl(document, VisibleSheet.Id, false))
@@ -373,26 +419,40 @@ public sealed partial class MainActivity {
     private void DesktopOptions() {
         if(desktopOptionsDialog?.IsShowing==true)return;
         var box=Form();
-        box.AddView(ActionButton("Android tools…", "Android tools…", () =>
+        string languageCaption=GetString(global::LogicCircuit.Android.Resource.String.lc_language)!;
+        box.AddView(Label(languageCaption,13,Muted));
+        var language=new Spinner(this)
+        {
+            ContentDescription=languageCaption, Tag="desktop-language",
+            DropDownWidth=ViewGroup.LayoutParams.MatchParent
+        };
+        var names=UiLanguage.Names.Append(UiLanguage.Text("Follow system")).ToArray();
+        var languageRows=new ArrayAdapter<string>(this,global::LogicCircuit.Android.Resource.Layout.lc_language_option,names);
+        languageRows.SetDropDownViewResource(global::LogicCircuit.Android.Resource.Layout.lc_language_option);
+        language.Adapter=languageRows;
+        box.AddView(language,new LinearLayout.LayoutParams(-1,-2));
+        language.SetSelection(UiLanguage.SelectionIndex(this));
+        box.AddView(ActionButton(UiLanguage.Text("Android tools…"), UiLanguage.Text("Android tools…"), () =>
         {
             desktopOptionsDialog?.Dismiss();
             ShowAndroidTools();
         }));
         var modes=Enum.GetValues<WorkbenchOrientation>();
-        box.AddView(Label("Screen orientation",13,Muted));
-        var orientation=SettingsSpinner(box,"Screen orientation",modes.Select(OrientationTitle).ToArray());
+        box.AddView(Label(UiLanguage.Text("Screen orientation"),13,Muted));
+        var orientation=SettingsSpinner(box,UiLanguage.Text("Screen orientation"),modes.Select(OrientationTitle).ToArray());
         orientation.SetSelection(Array.IndexOf(modes,workbenchOrientation));
-        var clock=new CheckBox(this){Text="Run clock automatically",Checked=automaticClock};
+        var clock=new CheckBox(this){Text=UiLanguage.Text("Run clock automatically"),Checked=automaticClock};
         box.AddView(clock);
-        var frequency=Input(box,"Project clock frequency (Hz)",ClockFrequency.ToString(CultureInfo.InvariantCulture));
+        var frequency=Input(box,UiLanguage.Text("Project clock frequency (Hz)"),ClockFrequency.ToString(CultureInfo.InvariantCulture));
         frequency.Enabled=simulation==null;
-        var dialog=FormDialog("Options",box,()=>{
-            if(!int.TryParse(frequency.Text,out int hz)||hz is <1 or >50)throw new ArgumentException("Enter a frequency from 1 to 50 Hz.");
+        var dialog=FormDialog(UiLanguage.Key("TitleOptions", "Options"),box,()=>{
+            if(!int.TryParse(frequency.Text,out int hz)||hz is <1 or >50)throw new ArgumentException(UiLanguage.Text("Enter a frequency from 1 to 50 Hz."));
             if(simulation==null && hz!=ClockFrequency)
                 Edit(()=>document.SetProjectProperty("Frequency",hz.ToString(CultureInfo.InvariantCulture)));
             if(automaticClock!=clock.Checked) {automaticClock=clock.Checked; ScheduleClock();}
             var mode=modes[orientation.SelectedItemPosition];
             if(mode!=workbenchOrientation) SetWorkbenchOrientation(mode);
+            UiLanguage.Apply(this,language.SelectedItemPosition);
         });
         desktopOptionsDialog=dialog;
         dialog.DismissEvent+=(_,_)=>{if(ReferenceEquals(desktopOptionsDialog,dialog))desktopOptionsDialog=null;};

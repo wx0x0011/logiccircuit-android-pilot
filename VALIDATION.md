@@ -1,5 +1,29 @@
 # Android port validation
 
+## 0.3 – Interface languages
+
+### Build 11: Tools → Options
+
+Build 10 could show a `Locale.toLanguageTag()` null-reference error while opening the language picker. The active display language and a list item could share a Java locale wrapper, which the old picker disposed before formatting the following item. Build 11 uses ICU's string-based display-name lookup and leaves the lifetime of Android's shared empty locale list to the runtime when selecting Follow system.
+
+The on-device workspace checks now open, change the pending selection and cancel the Options dialog three times while editing and three times with a running simulation. They inspect the selected label and all 24 adapter rows, compare all 23 × 23 language names and check that cancelling preserves the document and simulation state.
+
+Android Studio's ICU and Layoutlib validated every list item in all 23 display languages across four openings each (2,116 labels). An isolated locale-service test completed 69 set-and-clear cycles. The signed ARM64 APK reports `0.3` (11), uses the same certificate as build 10, and contains the string-to-string ICU calls. This fix was not retested on the physical RedMagic. APK SHA-256: `7775b092add9a74ab83defd88c0b32a4fb81341ab35c09414361de3b23a0c2f0`.
+
+### Initial multilingual build
+
+Tools → Options → Language offers the 23 desktop languages, followed by Follow system. The Android locale configuration and the editor, diagnostics and console use the same language tags. Language changes use Android's per-app language service. Simulator signals, pin and wire coordinates, project contents and file formats are independent of the UI language. The options dialog applies changes on confirmation.
+
+Run `python tests/check_locales.py` to check the language order against the Android manifest resources, menu translations, native language labels and format arguments for every catalog entry.
+
+The 0.3 catalogs contain 308 desktop entries with 23 language columns and 7,898 Android translations across the 22 non-English languages. The APK also contains native Android language-selector labels for all 23 languages. Individual diagnostic details without a translated string fall back to English.
+
+Android Studio Layoutlib measured the multiline picker row with all 23 names in five display languages, at widths of 160, 240 and 320 px and font scales of 1, 1.5 and 2. All 1,035 cases retained the full text. Arabic and Hebrew paragraphs used right-to-left layout. The host core regression suites passed, including all 963 NibbleCPU assertions. These checks were performed on the host.
+
+A separate host test exercised the production locale resolver with a shared test implementation of Android's locale service. It passed 231 checks and four fresh-process reads covering explicit selection, clearing the override, fallback and existing user content. A project called `Project`, a circuit called `Help`, a button marked `Delete` and mixed-script notes round-tripped unchanged across all 23 UI languages.
+
+The signed ARM64 debug APK reports version name `0.3` and version code `10`. Its two embedded translation catalogs matched the source files byte for byte, and the signer matched the previous build. APK SHA-256: `53217bb26791bb101fbc95bb8abc78f6d3143aeb7fd3a57168ce8bff384c69d8`.
+
 ## 0.2.7 – English interface
 
 The workbench, component and wire properties, file and import dialogs, instruments, rich-text editor, script console and on-device checks use English. New examples and documents use English defaults. Project names, component labels, notes and scripts read from an existing project remain user content. The first on-device check examines the editor's configured language and resolves Android's own Cancel resource.

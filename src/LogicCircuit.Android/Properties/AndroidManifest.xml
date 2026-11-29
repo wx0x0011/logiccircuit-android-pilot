@@ -2,5 +2,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <application android:label="LogicCircuit" android:icon="@drawable/logiccircuit_icon"
                android:allowBackup="false"
-               android:supportsRtl="true" />
+               android:supportsRtl="true" android:localeConfig="@xml/locales_config" />
 </manifest>

@@ -11,43 +11,43 @@ public sealed partial class MainActivity
     private string? clipboard;
     private bool pasting;
 
-    private void ExamplesMenu() => Menu("Examples",new (string,Action)[]{
-        ("Half Adder",()=>RequestReplace("example")),("Digital Clock",()=>RequestReplace("digital-clock")),
-        ("Integer Calculator",()=>RequestReplace("integer-calculator"))});
+    private void ExamplesMenu() => Menu(UiLanguage.Text("Examples"),new (string,Action)[]{
+        (UiLanguage.Text("Half Adder"),()=>RequestReplace("example")),(UiLanguage.Text("Digital Clock"),()=>RequestReplace("digital-clock")),
+        (UiLanguage.Text("Integer Calculator"),()=>RequestReplace("integer-calculator"))});
 
     private void SelectionMenu()
     {
         if(busy||simulation!=null)return;
         var actions=new List<(string,Action)> {
-            ("Rectangle Selection",()=>SetTool(CanvasTool.Marquee)),
-            ("Select All in Current Circuit",()=>{SetTool(CanvasTool.Select);canvas.SetSelection(
+            (UiLanguage.Text("Rectangle Selection"),()=>SetTool(CanvasTool.Marquee)),
+            (UiLanguage.Text("Select All in Current Circuit"),()=>{SetTool(CanvasTool.Select);canvas.SetSelection(
                 Sheet.Elements.Select(s=>s.Id).Concat(Sheet.Wires.Select(w=>w.Id)));RefreshControls();})
         };
         var ids=canvas.SelectedIds.ToArray();
         if(ids.Length>0)
         {
-            actions.Add(("Copy Selection",()=>CopySelected(false)));
-            actions.Add(("Cut Selection",()=>CopySelected(true)));
-            actions.Add(("Rotate Selected Components 90°",()=>Edit(()=>{
+            actions.Add((UiLanguage.Text("Copy Selection"),()=>CopySelected(false)));
+            actions.Add((UiLanguage.Text("Cut Selection"),()=>CopySelected(true)));
+            actions.Add((UiLanguage.Text("Rotate Selected Components 90°"),()=>Edit(()=>{
                 foreach(var e in Sheet.Elements.Where(e=>ids.Contains(e.Id)).ToArray()) Sheet.Rotate(e.Id);
             })));
-            actions.Add(("Delete Selection",DeleteSelection));
-            actions.Add(("Clear Selection",()=>{canvas.SetSelection(Array.Empty<Guid>());SetTool(CanvasTool.Select);}));
+            actions.Add((UiLanguage.Text("Delete Selection"),DeleteSelection));
+            actions.Add((UiLanguage.Text("Clear Selection"),()=>{canvas.SetSelection(Array.Empty<Guid>());SetTool(CanvasTool.Select);}));
         }
-        if(clipboard!=null) actions.Add(("Paste on Grid…",PasteAtPoint));
-        Menu("Selection and Editing",actions);
+        if(clipboard!=null) actions.Add((UiLanguage.Text("Paste on Grid…"),PasteAtPoint));
+        Menu(UiLanguage.Text("Selection and Editing"),actions);
     }
 
     private void BusInput(Guid id,string label,int width)
     {
         var sim=simulation!;
         var box=Form();
-        var edit=Input(box,$"{width}-bit input (decimal, 0x hexadecimal, or 0b binary)",sim.ReadSymbol(id));
+        var edit=Input(box,FormatUiText("{0}-bit input (decimal, 0x hexadecimal, or 0b binary)",width),sim.ReadSymbol(id));
         FormDialog(label,box,()=>{
             string text=(edit.Text??"").Trim();
             uint value=text.StartsWith("0x",StringComparison.OrdinalIgnoreCase)?Convert.ToUInt32(text[2..],16):
                 text.StartsWith("0b",StringComparison.OrdinalIgnoreCase)?Convert.ToUInt32(text[2..],2):uint.Parse(text);
-            if(width<32 && value>=(1u<<width))throw new ArgumentException("The input value exceeds the bit width.");
+            if(width<32 && value>=(1u<<width))throw new ArgumentException(UiLanguage.Text("The input value exceeds the bit width."));
             if(!ReferenceEquals(simulation,sim))return;
             sim.SetInput(id,value);SignalsChanged();
         });
@@ -56,23 +56,23 @@ public sealed partial class MainActivity
     private void ProjectProperties()
     {
         var box=Form();
-        var name=Input(box,"Name:",document.Name);
-        var note=Input(box,"Description:",document.GetProperty("Note"),true);
-        var frequency=Input(box,"Clock frequency (Hz)",ClockFrequency.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var name=Input(box,UiLanguage.Key("TitleName", "Name:"),document.Name);
+        var note=Input(box,UiLanguage.Key("TitleDescription", "Description:"),document.GetProperty("Note"),true);
+        var frequency=Input(box,UiLanguage.Text("Clock frequency (Hz)"),ClockFrequency.ToString(System.Globalization.CultureInfo.InvariantCulture));
         var sheets=document.Sheets.ToArray();
-        box.AddView(Label("Startup:",13,Muted));
+        box.AddView(Label(UiLanguage.Key("TitleStartupCircuit", "Startup:"),13,Muted));
         var selector=new Spinner(this);
-        var options=new[]{"Current logical circuit"}.Concat(sheets.Select(s=>s.Name)).ToList();
+        var options=new[]{UiLanguage.Key("TitleCurrent", "Current logical circuit")}.Concat(sheets.Select(s=>s.Name)).ToList();
         var adapter=new ArrayAdapter<string>(this,global::Android.Resource.Layout.SimpleSpinnerItem,options);
         adapter.SetDropDownViewResource(global::Android.Resource.Layout.SimpleSpinnerDropDownItem);
         selector.Adapter=adapter;
         Guid.TryParse(document.GetProperty("StartupCircuitId"),out var startup);
         selector.SetSelection(1+Array.FindIndex(sheets,s=>s.Id==startup));
         box.AddView(selector);
-        FormDialog("Project",box,()=>{
+        FormDialog(UiLanguage.Key("CommandCircuitProject", "Project"),box,()=>{
             string nm=(name.Text??"").Trim();
-            if(nm.Length==0)throw new ArgumentException("Enter a name.");
-            if(!int.TryParse(frequency.Text,out var hz)|| hz<1 || hz>50)throw new ArgumentException("Enter a frequency from 1 to 50 Hz.");
+            if(nm.Length==0)throw new ArgumentException(UiLanguage.Text("Enter a name."));
+            if(!int.TryParse(frequency.Text,out var hz)|| hz<1 || hz>50)throw new ArgumentException(UiLanguage.Text("Enter a frequency from 1 to 50 Hz."));
             Edit(()=>{
                 document.Name=nm;
                 document.SetProjectProperty("Note",note.Text??"");
@@ -86,20 +86,20 @@ public sealed partial class MainActivity
     private void SheetProperties()
     {
         var box=Form();
-        var name=Input(box,"Name:",Sheet.Name);
-        var notation=Input(box,"Notation:",Sheet.GetProperty("Notation"));
-        var category=Input(box,"Category:",Sheet.GetProperty("Category"));
-        box.AddView(Label("Symbol shape:",13,Muted));
+        var name=Input(box,UiLanguage.Key("TitleName", "Name:"),Sheet.Name);
+        var notation=Input(box,UiLanguage.Key("TitleNotation", "Notation:"),Sheet.GetProperty("Notation"));
+        var category=Input(box,UiLanguage.Key("TitleCategory", "Category:"),Sheet.GetProperty("Category"));
+        box.AddView(Label(UiLanguage.Key("TitleSymbolShape", "Symbol shape:"),13,Muted));
         var shapes=new[]{"Rectangular","Display","Mux","Demux","Alu","FlipFlop"};
         var shape=new Spinner(this);
-        var labels=new[]{"Rectangular","Display","Multiplexer","Demultiplexer","ALU","Flip-flop"};
+        var labels=new[]{UiLanguage.Key("GateShapeRectangular", "Rectangular"),UiLanguage.Key("SymbolShapeDisplay", "Display"),UiLanguage.Key("SymbolShapeMux", "Multiplexer"),UiLanguage.Key("SymbolShapeDemux", "Demultiplexer"),UiLanguage.Key("SymbolShapeAlu", "ALU"),UiLanguage.Key("SymbolShapeFlipFlop", "Flip-flop")};
         var shapeAdapter=new ArrayAdapter<string>(this,global::Android.Resource.Layout.SimpleSpinnerItem,labels);
         shapeAdapter.SetDropDownViewResource(global::Android.Resource.Layout.SimpleSpinnerDropDownItem);
         shape.Adapter=shapeAdapter;shape.SetSelection(Math.Max(0,Array.IndexOf(shapes,Sheet.GetProperty("CircuitShape","Rectangular"))));box.AddView(shape);
-        var note=Input(box,"Description:",Sheet.GetProperty("Note"),true);
-        FormDialog("Logical Circuit",box,()=>{
+        var note=Input(box,UiLanguage.Key("TitleDescription", "Description:"),Sheet.GetProperty("Note"),true);
+        FormDialog(UiLanguage.Key("CommandCircuitCurrent", "Logical Circuit"),box,()=>{
             string nm=(name.Text??"").Trim();
-            if(nm.Length==0)throw new ArgumentException("Enter a name.");
+            if(nm.Length==0)throw new ArgumentException(UiLanguage.Text("Enter a name."));
             Edit(()=>{
                 document.RenameSheet(Sheet.Id,nm);
                 Sheet.SetSheetProperty("Notation",notation.Text??"");Sheet.SetSheetProperty("Category",category.Text??"");
@@ -111,9 +111,9 @@ public sealed partial class MainActivity
 
     private void SearchDialog()
     {
-        var box=Form();var input=Input(box,"Find what:","");
+        var box=Form();var input=Input(box,UiLanguage.Key("TitleSearchPattern", "Find what:"),"");
         var list=new ListView(this);box.AddView(list,new LinearLayout.LayoutParams(-1,Dp(260)));
-        var dialog=new AlertDialog.Builder(this).SetTitle("Find circuit")!.SetView(box)!.SetNegativeButton("Close",(_,_)=>{})!.Create()!;
+        var dialog=new AlertDialog.Builder(this).SetTitle(UiLanguage.Key("TitleFind", "Find circuit"))!.SetView(box)!.SetNegativeButton(UiLanguage.Key("TitleClose", "Close"),(_,_)=>{})!.Create()!;
         var hits=new List<(CircuitSheet Sheet,Guid? Id,string Title)>();
         void Find()
         {
@@ -122,7 +122,7 @@ public sealed partial class MainActivity
             bool Matches(string s)=>s.Contains(q,StringComparison.OrdinalIgnoreCase);
             foreach(var sheet in document.Sheets.OrderBy(s=>s.Id==Sheet.Id?0:1))
             {
-                if(Matches(sheet.Name))hits.Add((sheet,null,sheet.Name+"  ·  Logical circuit"));
+                if(Matches(sheet.Name))hits.Add((sheet,null,sheet.Name+"  ·  "+UiLanguage.Key("CommandCircuitCurrent","Logical Circuit")));
                 if(q.Length>0)
                     foreach(var e in sheet.Elements)
                     {

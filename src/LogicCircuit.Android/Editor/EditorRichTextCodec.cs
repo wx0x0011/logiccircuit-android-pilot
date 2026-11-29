@@ -57,7 +57,7 @@ internal static class RichNoteSpans {
             }
 
             void Walk(XElement e,Style parent,int depth) {
-                if (depth>128) throw new InvalidDataException("The note markup is nested too deeply.");
+                if (depth>128) throw new InvalidDataException(UiLanguage.Text("The note markup is nested too deeply."));
                 string name=e.Name.LocalName;
                 if (name=="Image") { AddImage(edit,state,text,imageData[e],e); return; }
                 if (name=="LineBreak") { AppendRun(text,"\n",parent); return; }
@@ -134,22 +134,22 @@ internal static class RichNoteSpans {
     }
 
     public static void InsertImage(EditText edit,byte[] bytes) {
-        if(bytes.Length==0 || bytes.Length>16*1024*1024) throw new InvalidDataException("The image file is empty or exceeds 16 MiB.");
+        if(bytes.Length==0 || bytes.Length>16*1024*1024) throw new InvalidDataException(UiLanguage.Text("The image file is empty or exceeds 16 MiB."));
         using var options = new BitmapFactory.Options { InJustDecodeBounds=true };
         BitmapFactory.DecodeByteArray(bytes,0,bytes.Length,options)?.Dispose();
-        if(options.OutWidth<=0 || options.OutHeight<=0) throw new InvalidDataException("Could not decode the selected image.");
+        if(options.OutWidth<=0 || options.OutHeight<=0) throw new InvalidDataException(UiLanguage.Text("Could not decode the selected image."));
         if(!(bytes.AsSpan().StartsWith(new byte[]{137,80,78,71,13,10,26,10}) ||
              bytes.AsSpan().StartsWith(new byte[]{255,216,255}))) {
             options.InJustDecodeBounds=false;
             options.InSampleSize=Sample(options.OutWidth,options.OutHeight,4_000_000);
-            using var bitmap=BitmapFactory.DecodeByteArray(bytes,0,bytes.Length,options) ?? throw new InvalidDataException("Could not convert the image.");
+            using var bitmap=BitmapFactory.DecodeByteArray(bytes,0,bytes.Length,options) ?? throw new InvalidDataException(UiLanguage.Text("Could not convert the image."));
             using var stream=new MemoryStream();
             if(!bitmap.Compress(Bitmap.CompressFormat.Png!,100,stream) || stream.Length>16*1024*1024)
-                throw new InvalidDataException("The converted image exceeds the size limit for notes.");
+                throw new InvalidDataException(UiLanguage.Text("The converted image exceeds the size limit for notes."));
             bytes=stream.ToArray();
         }
         var state=Documents.GetOrCreateValue(edit);
-        var editable=edit.EditableText ?? throw new InvalidOperationException("The note is not open.");
+        var editable=edit.EditableText ?? throw new InvalidOperationException(UiLanguage.Text("The note is not open."));
         int start=Math.Clamp(Math.Min(edit.SelectionStart,edit.SelectionEnd),0,editable.Length());
         int end=Math.Clamp(Math.Max(edit.SelectionStart,edit.SelectionEnd),start,editable.Length());
         using var addition=new SpannableStringBuilder();
@@ -195,7 +195,7 @@ internal static class RichNoteSpans {
     private static string Hex(int argb) => "#" + unchecked((uint)argb).ToString("X8",CultureInfo.InvariantCulture);
 
     private static List<XElement> Paragraphs(EditText edit,DocumentState state) {
-        var text=edit.EditableText ?? throw new InvalidOperationException("The note is not open.");
+        var text=edit.EditableText ?? throw new InvalidOperationException(UiLanguage.Text("The note is not open."));
         string value=text.ToString() ?? "";
         var result=new List<XElement>();
         // Selection markers, composing regions and spellcheck spans must not fragment saved XAML runs.

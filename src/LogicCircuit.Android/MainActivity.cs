@@ -11,9 +11,9 @@ namespace LogicCircuit.AndroidPilot;
 
 [Activity(Label = "LogicCircuit", MainLauncher = true, Exported = true,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout |
-        ConfigChanges.KeyboardHidden,
+        ConfigChanges.KeyboardHidden | ConfigChanges.Locale | ConfigChanges.LayoutDirection,
     Theme = "@style/LogicCircuitDesktopTheme")]
-public sealed partial class MainActivity : EnglishActivity
+public sealed partial class MainActivity : LocalizedActivity
 {
     private CircuitDocument document = null!;
     private CircuitSheet Sheet => document.ActiveSheet;
@@ -56,17 +56,19 @@ public sealed partial class MainActivity : EnglishActivity
         BindSelectionContextMenu();
         clockWork = new Java.Lang.Runnable(Clock);
         RefreshScene();
+        RefreshWorkbenchLanguage();
         if (state != null) {
             pending = state.GetString("after-save");
             Guid.TryParse(state.GetString("memory-file-target"),out memoryTarget);
             Guid.TryParse(state.GetString("memory-file-sheet"),out memorySheet);
         }
-        if (error != null) Message("Cannot Open Draft", error);
+        if (error != null) Message(UiLanguage.Text("Cannot Open Draft"), error);
     }
 
     protected override void OnResume()
     {
         base.OnResume();
+        RefreshWorkbenchLanguage();
         resumed = true;
         devices.SetAudio(simulation?.SoundActive == true);
         ScheduleClock();
@@ -87,6 +89,7 @@ public sealed partial class MainActivity : EnglishActivity
     {
         CloseDesktopMenu();
         base.OnConfigurationChanged(newConfig);
+        RefreshWorkbenchLanguage();
     }
 
     protected override void OnSaveInstanceState(Bundle state)
@@ -142,7 +145,7 @@ public sealed partial class MainActivity : EnglishActivity
             revision = before.Revision;
             RefreshScene();
             canvas.SetSelection(before.Selection);
-            Message("Cannot Apply Edit", ex.Message);
+            Message(UiLanguage.Text("Cannot Apply Edit"), ex.Message);
         }
     }
 
@@ -207,7 +210,7 @@ public sealed partial class MainActivity : EnglishActivity
             var root=Guid.TryParse(document.GetProperty("StartupCircuitId"),out Guid configured)?
                 document.FindSheet(configured)??Sheet:Sheet;
             var candidate = new CircuitSimulation(document,root.Id);
-            if (!candidate.IsValid) { Message("Cannot Run Circuit", candidate.Error ?? "Check the wiring and component settings."); return; }
+            if (!candidate.IsValid) { Message(UiLanguage.Text("Cannot Run Circuit"), candidate.Error ?? UiLanguage.Text("Check the wiring and component settings.")); return; }
             tool = CanvasTool.Select;
             simulation = candidate;
             clockSettingsEdited=false;
@@ -218,7 +221,7 @@ public sealed partial class MainActivity : EnglishActivity
             devices.SetAudio(resumed && simulation.SoundActive);
             ScheduleClock();
         }
-        catch (Exception ex) { simulation = null; RefreshScene(); Message("Cannot Run Circuit",ex.Message); }
+        catch (Exception ex) { simulation = null; RefreshScene(); Message(UiLanguage.Text("Cannot Run Circuit"),ex.Message); }
     }
 
     private void StopSimulation()
@@ -263,8 +266,8 @@ public sealed partial class MainActivity : EnglishActivity
         if (simulation == null) return;
         if (!simulation.IsValid)
         {
-            string error = simulation.Error ?? "The circuit did not reach a stable state.";
-            StopSimulation(); RefreshScene(); Message("Simulation Stopped",error); return;
+            string error = simulation.Error ?? UiLanguage.Text("The circuit did not reach a stable state.");
+            StopSimulation(); RefreshScene(); Message(UiLanguage.Text("Simulation Stopped"),error); return;
         }
         instruments.Sample(document,VisibleSheet.Id,simulation);
         devices.SetAudio(resumed && simulation.SoundActive);
@@ -299,8 +302,11 @@ public sealed partial class MainActivity : EnglishActivity
         } else ResetFrequencyMeter();
     }
 
+    private static string FormatUiText(string format, params object?[] values) =>
+        string.Format(System.Globalization.CultureInfo.CurrentCulture, UiLanguage.Text(format), values);
+
     private void Message(string title,string message) =>
-        new AlertDialog.Builder(this).SetTitle(title)!.SetMessage(message)!.SetPositiveButton("OK",(_,_)=>{})!.Show();
+        new AlertDialog.Builder(this).SetTitle(title)!.SetMessage(message)!.SetPositiveButton(UiLanguage.Key("TitleOK", "OK"),(_,_)=>{})!.Show();
 
     private void Notify(string message) => Toast.MakeText(this,message,ToastLength.Short)!.Show();
 

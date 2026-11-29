@@ -34,9 +34,9 @@ public sealed partial class MainActivity
 
     private static string OrientationTitle(WorkbenchOrientation mode) => mode switch
     {
-        WorkbenchOrientation.Portrait => "Portrait",
-        WorkbenchOrientation.Landscape => "Landscape",
-        _ => "Follow system"
+        WorkbenchOrientation.Portrait => UiLanguage.Text("Portrait"),
+        WorkbenchOrientation.Landscape => UiLanguage.Text("Landscape"),
+        _ => UiLanguage.Text("Follow system")
     };
 
     private void SetWorkbenchOrientation(WorkbenchOrientation mode)

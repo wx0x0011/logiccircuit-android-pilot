@@ -91,13 +91,13 @@ public sealed partial class CircuitCanvas
 
         void Walk(XElement element,NoteStyle inherited,int depth)
         {
-            if (depth>96) throw new InvalidOperationException("The note is nested too deeply.");
+            if (depth>96) throw new InvalidOperationException(UiLanguage.Text("The note is nested too deeply."));
             string tag=element.Name.LocalName;
             if (tag=="Image")
             {
                 var bytes=imageIndex<content.Images.Count ? content.Images[imageIndex] : [];
                 imageIndex++;
-                if (!AddNoteImage(note,element,bytes,width,height)) note.Text.Append("[Image]");
+                if (!AddNoteImage(note,element,bytes,width,height)) note.Text.Append(UiLanguage.Text("[Image]"));
                 return;
             }
             if (tag=="LineBreak") { note.Text.Append("\n"); return; }

@@ -24,10 +24,10 @@ public sealed partial class MainActivity
         doc.ActiveSheet=sheet;
         Replace(doc,null);
         await WaitForRuntimeLayout(projectPanel);
-        DesktopControl("Sheet "+child.Name).PerformClick();
+        LocalizedControl(string.Format(UiLanguage.Text("Sheet {0}"),child.Name)).PerformClick();
         RequireDesktop(Sheet.Id==child.Id && sheetCaption.Text==child.Name &&
             sheetCaption.StateDescription?.Contains(doc.Name)==true,"Switching circuits in the editing sidebar showed the wrong circuit or project name.");
-        DesktopControl("Sheet "+sheet.Name).PerformClick();
+        LocalizedControl(string.Format(UiLanguage.Text("Sheet {0}"),sheet.Name)).PerformClick();
         RequireDesktop(Sheet.Id==sheet.Id && sheetCaption.Text==sheet.Name,"The editing sidebar did not return to the original circuit.");
         await CheckCircuitMenuState();
         CheckPowerShortcut();
@@ -47,6 +47,8 @@ public sealed partial class MainActivity
             await ShowTestInstance(first);
             TapPanelButton(button);
             RequireDesktop(sim.ReadSymbol(button.Id)=="1","The button in the first instance did not turn on.");
+            await CheckLanguageChoices();
+            RequireDesktop(sim.ReadSymbol(button.Id)=="1","Opening and canceling Options reset the running button.");
             await ShowTestInstance(second);
             RequireDesktop(sim.ReadSymbol(button.Id)=="0","Two instances shared the same button state.");
             await SelectTestOrientation("Landscape",ScreenOrientation.SensorLandscape,AndroidOrientation.Landscape);
@@ -92,9 +94,8 @@ public sealed partial class MainActivity
     {
         var list=(ListView)DesktopControl("Running circuit instances");
         await WaitForRuntimeLayout(list);
-        string description = target.Symbol is { } symbol
-            ? $"Running instance {target.Sheet.Name} ({symbol.Position.X}, {symbol.Position.Y})"
-            : "Running instance "+target.Sheet.Name;
+        string suffix=target.Symbol is { } symbol ? $" ({symbol.Position.X}, {symbol.Position.Y})" : "";
+        string description=string.Format(UiLanguage.Text("Running instance {0}"),target.Sheet.Name+suffix);
         View? FindVisible() => Enumerable.Range(0,list.ChildCount).Select(list.GetChildAt)
             .FirstOrDefault(row=>row?.ContentDescription==description);
         var row=FindVisible();
@@ -117,14 +118,13 @@ public sealed partial class MainActivity
         var saved=displayPreferences.GetString("orientation","System");
         async Task SelectOption(bool apply)
         {
-            if(simulation!=null) await ChooseAndroidTool("Workspace","Screen orientation…");
-            else await ChooseDesktopCommand("Tools","Options");
+            await ChooseDesktopCommand("Tools","Options");
             var dialog=desktopOptionsDialog ?? throw new InvalidOperationException("The Options dialog did not open.");
             await WaitForRuntimeLayout(dialog.Window!.DecorView);
             var spinner=(Spinner)DesktopControl(dialog.Window.DecorView,"Screen orientation");
             var choices=Enumerable.Range(0,spinner.Count).Select(i=>spinner.GetItemAtPosition(i)?.ToString()).ToArray();
-            RequireDesktop(choices.SequenceEqual(new[]{"Follow system","Portrait","Landscape"}),"The screen orientation choices are incomplete.");
-            spinner.SetSelection(Array.IndexOf(choices,name));
+            RequireDesktop(choices.SequenceEqual(new[]{"Follow system","Portrait","Landscape"}.Select(UiLanguage.Text)),"The screen orientation choices are incomplete.");
+            spinner.SetSelection(Array.IndexOf(choices,UiLanguage.Text(name)));
             RequireDesktop(RequestedOrientation==previous && displayPreferences.GetString("orientation","System")==saved,
                 "Screen orientation changed before Apply was pressed.");
             dialog.GetButton((int)(apply?DialogButtonType.Positive:DialogButtonType.Negative))!.PerformClick();

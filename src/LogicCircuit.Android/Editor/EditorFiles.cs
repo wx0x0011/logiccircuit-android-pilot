@@ -33,7 +33,7 @@ public sealed partial class MainActivity
             }
             File.Move(path+".new",path,true);
         }
-        catch(Exception ex) { Notify("Could not save the draft. "+ex.Message); }
+        catch(Exception ex) { Notify(string.Format(UiLanguage.Text("Could not save the draft. {0}"), ex.Message)); }
     }
 
     private bool RestoreDraft()
@@ -43,7 +43,7 @@ public sealed partial class MainActivity
         {
             using var input=File.OpenRead(DraftPath);
             using var reader=new BinaryReader(input,Encoding.UTF8);
-            if (reader.ReadString()!="LogicCircuit Android draft 1") throw new InvalidDataException("Unrecognized draft format.");
+            if (reader.ReadString()!="LogicCircuit Android draft 1") throw new InvalidDataException(UiLanguage.Text("Unrecognized draft format."));
             string uri=reader.ReadString();
             bool dirty=reader.ReadBoolean();
             string sheetId=reader.ReadString();
@@ -67,10 +67,10 @@ public sealed partial class MainActivity
         if(simulation!=null){StopSimulation();RefreshScene();}
         if(changed)
         {
-            new AlertDialog.Builder(this).SetTitle("Save changes to the current project?")!
-                .SetPositiveButton("Save",(_,_)=>{pending=action;Save(false);})!
-                .SetNeutralButton("Discard",(_,_)=>ContinueReplace(action))!
-                .SetNegativeButton("Cancel",(_,_)=>{})!.Show();
+            new AlertDialog.Builder(this).SetTitle(UiLanguage.Text("Save changes to the current project?"))!
+                .SetPositiveButton(UiLanguage.Text("Save"),(_,_)=>{pending=action;Save(false);})!
+                .SetNeutralButton(UiLanguage.Text("Discard"),(_,_)=>ContinueReplace(action))!
+                .SetNegativeButton(UiLanguage.Text("Cancel"),(_,_)=>{})!.Show();
         }
         else ContinueReplace(action);
     }
@@ -100,15 +100,15 @@ public sealed partial class MainActivity
         else if(action=="example") Replace(HalfAdder(),null);
         else if(action is "digital-clock" or "integer-calculator") {
             try { using var stream=Assets!.Open("Examples/"+action+".CircuitProject"); Replace(CircuitDocument.Load(stream),null); }
-            catch(Exception ex) { Message("Could not open example",ex.Message); }
+            catch(Exception ex) { Message(UiLanguage.Text("Could not open example"),ex.Message); }
         }
-        else NameDialog("New Project","Circuit Project",name=>Replace(CircuitDocument.New(name),null));
+        else NameDialog(UiLanguage.Text("New Project"),"Circuit Project",name=>Replace(CircuitDocument.New(name),null));
     }
 
     private void LaunchPicker(Intent intent,int request)
     {
         try { StartActivityForResult(intent,request); }
-        catch(Exception ex){pending=null;Message("Could not open file picker",ex.Message);}
+        catch(Exception ex){pending=null;Message(UiLanguage.Text("Could not open file picker"),ex.Message);}
     }
 
     private void Save(bool asNew)
@@ -171,9 +171,9 @@ public sealed partial class MainActivity
             if(IsDestroyed)return;
             Replace(opened,uri.ToString());
             RememberRecent(uri.ToString()!);
-            Notify("Opened "+document.Name);
+            Notify(string.Format(UiLanguage.Text("Opened {0}"), document.Name));
         }
-        catch(Exception ex) {if(!IsDestroyed) Message("Could not open project",ex.Message);}
+        catch(Exception ex) {if(!IsDestroyed) Message(UiLanguage.Text("Could not open project"),ex.Message);}
         finally {if(!IsDestroyed)Busy(false);}
     }
 
@@ -196,13 +196,13 @@ public sealed partial class MainActivity
             RememberRecent(sourceUri!);
             lastSavedRevision=revision;
             RefreshControls(); SaveDraft();
-            saved=true; Notify("Saved "+document.Name);
+            saved=true; Notify(string.Format(UiLanguage.Text("Saved {0}"), document.Name));
         }
         catch(Exception ex)
         {
             if(!IsDestroyed)
-                new AlertDialog.Builder(this).SetTitle("Could not save project")!.SetMessage(ex.Message)!
-                    .SetPositiveButton("Save As...",(_,_)=>{pending=next;Save(true);})!.SetNegativeButton("Back to Editor",(_,_)=>{})!.Show();
+                new AlertDialog.Builder(this).SetTitle(UiLanguage.Text("Could not save project"))!.SetMessage(ex.Message)!
+                    .SetPositiveButton(UiLanguage.Text("Save As..."),(_,_)=>{pending=next;Save(true);})!.SetNegativeButton(UiLanguage.Text("Back to Editor"),(_,_)=>{})!.Show();
         }
         finally {if(!IsDestroyed)Busy(false);}
         if(saved && next!=null && !IsDestroyed) ContinueReplace(next);

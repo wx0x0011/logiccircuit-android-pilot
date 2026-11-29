@@ -2,7 +2,7 @@
 
 LogicCircuit opens, edits and simulates desktop `.CircuitProject` files on Android 13 and later on ARM64. Once installed, the app works offline. To keep a separate copy of a desktop project, use **File → Save As...** on your first edit.
 
-LogicCircuit displays its menus, properties and messages in English. Your keyboard and Android's file picker follow their own language settings. Project names, labels and notes keep the language you type.
+To change the interface language, open **Tools → Options → Language**, select a language and apply. This also works while a simulation is running. Android saves the selection for the app and its IronPython console. Select **Follow system** to use your phone's language again. Your keyboard and system file picker use their own settings. Project names, labels and notes keep the language you type.
 
 ## Try the half adder
 

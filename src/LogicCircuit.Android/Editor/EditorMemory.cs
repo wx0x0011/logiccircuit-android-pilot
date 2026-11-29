@@ -27,7 +27,7 @@ public sealed partial class MainActivity
         if(busy)return;
         var sheet=document.FindSheet(memorySheet);
         var element=sheet?.Elements.FirstOrDefault(e=>e.Id==memoryTarget && e.Kind=="Memory");
-        if(element==null){Notify("The selected memory no longer exists.");return;}
+        if(element==null){Notify(UiLanguage.Text("The selected memory no longer exists."));return;}
         Busy(true);
         string? encoded=null;
         try
@@ -38,20 +38,20 @@ public sealed partial class MainActivity
             encoded=await Task.Run(()=>{
                 var bytes=new byte[imageSize];
                 if(import){
-                    using var input=ContentResolver!.OpenInputStream(uri)??throw new IOException("Could not read the memory image.");
+                    using var input=ContentResolver!.OpenInputStream(uri)??throw new IOException(UiLanguage.Text("Could not read the memory image."));
                     int count=0;
                     while(count<bytes.Length){
                         int read=input.Read(bytes,count,bytes.Length-count);
                         if(read==0)break;
                         count+=read;
                     }
-                    if(input.ReadByte()!=-1)throw new InvalidDataException("The binary file exceeds the capacity of this memory.");
-                    if(count%bytesPerWord!=0)throw new InvalidDataException($"The last word is incomplete. This memory uses {bytesPerWord}-byte little-endian words.");
+                    if(input.ReadByte()!=-1)throw new InvalidDataException(UiLanguage.Text("The binary file exceeds the capacity of this memory."));
+                    if(count%bytesPerWord!=0)throw new InvalidDataException(string.Format(UiLanguage.Text("The last word is incomplete. This memory uses {0}-byte little-endian words."), bytesPerWord));
                     for(int word=0;word<memory.CellCount;word++){
                         uint value=0;
                         for(int b=0;b<bytesPerWord;b++)value|=(uint)bytes[word*bytesPerWord+b]<<(8*b);
                         if(memory.DataBitWidth<32 && value>=(1u<<memory.DataBitWidth))
-                            throw new InvalidDataException($"The value at address 0x{word:X} exceeds {memory.DataBitWidth} bits.");
+                            throw new InvalidDataException(string.Format(UiLanguage.Text("The value at address 0x{0:X} exceeds {1} bits."), word, memory.DataBitWidth));
                         memory.SetCell((uint)word,value);
                     }
                     return memory.EncodeData();
@@ -60,12 +60,12 @@ public sealed partial class MainActivity
                     uint value=memory.Read((uint)word);
                     for(int b=0;b<bytesPerWord;b++)bytes[word*bytesPerWord+b]=(byte)(value>>(8*b));
                 }
-                using var output=ContentResolver!.OpenOutputStream(uri,"wt")??throw new IOException("Could not write the memory image.");
+                using var output=ContentResolver!.OpenOutputStream(uri,"wt")??throw new IOException(UiLanguage.Text("Could not write the memory image."));
                 output.Write(bytes);output.Flush();
                 return null;
             });
         }
-        catch(Exception ex) {if(!IsDestroyed)Message("Memory image transfer failed",ex.Message);return;}
+        catch(Exception ex) {if(!IsDestroyed)Message(UiLanguage.Text("Memory image transfer failed"),ex.Message);return;}
         finally{if(!IsDestroyed)Busy(false);}
         if(IsDestroyed)return;
         if(encoded!=null){
@@ -73,9 +73,9 @@ public sealed partial class MainActivity
                 sheet!.SetProperty(element.Id,"Data",encoded);
                 if(bool.TryParse(element.Get("Writable"),out bool writable)&&writable)sheet.SetProperty(element.Id,"OnStart","Data");
             });
-            Notify("Startup memory image imported.");
+            Notify(UiLanguage.Text("Startup memory image imported."));
         }
-        else Notify("Memory image exported.");
+        else Notify(UiLanguage.Text("Memory image exported."));
     }
 
     private void LiveMemory(Guid id,CircuitElement e)
@@ -84,8 +84,8 @@ public sealed partial class MainActivity
         var memory=sim?.GetMemory(id);
         if(sim==null||memory==null)return;
         var box=Form();
-        var address=Input(box,$"Address (hex, maximum 0x{memory.CellCount-1:X})","0");
-        var data=Input(box,$"Current value (hex, {memory.DataBitWidth}-bit word)",memory.Read(0).ToString("X"));
+        var address=Input(box,string.Format(UiLanguage.Text("Address (hex, maximum 0x{0:X})"), memory.CellCount - 1),"0");
+        var data=Input(box,string.Format(UiLanguage.Text("Current value (hex, {0}-bit word)"), memory.DataBitWidth),memory.Read(0).ToString("X"));
         bool editable=memory.IsGraphics || (bool.TryParse(e.Get("Writable"),out bool writable)&&writable);
         data.Enabled=editable;
         uint Hex(string text)
@@ -96,17 +96,17 @@ public sealed partial class MainActivity
         }
         uint Address(){
             uint addr=Hex(address.Text??"0");
-            if(addr>=memory.CellCount)throw new ArgumentOutOfRangeException("address");
+            if(addr>=memory.CellCount)throw new ArgumentException(UiLanguage.Text("The address exceeds the memory capacity."));
             return addr;
         }
-        var read=ActionButton("Read","Read the memory cell during simulation",()=>{
+        var read=ActionButton(UiLanguage.Text("Read"),UiLanguage.Text("Read the memory cell during simulation"),()=>{
             try{data.Text=memory.Read(Address()).ToString("X");}catch(Exception ex){Notify(ex.Message);}
         });
         box.AddView(read);
-        if(!editable)box.AddView(Label("ROM is read-only during simulation.",13,Muted));
-        FormDialog("Live Memory · "+e.Label,box,()=>{
+        if(!editable)box.AddView(Label(UiLanguage.Text("ROM is read-only during simulation."),13,Muted));
+        FormDialog(string.Format(UiLanguage.Text("Live Memory · {0}"), e.Label),box,()=>{
             if(!editable || !ReferenceEquals(sim,simulation))return;
-            if(!sim.SetMemoryCell(id,Address(),Hex(data.Text??"0")))throw new ArgumentException("The address or value exceeds the configured bit width.");
+            if(!sim.SetMemoryCell(id,Address(),Hex(data.Text??"0")))throw new ArgumentException(UiLanguage.Text("The address or value exceeds the configured bit width."));
             SignalsChanged();
         });
     }

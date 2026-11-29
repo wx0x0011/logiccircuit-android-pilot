@@ -174,7 +174,8 @@ public sealed partial class MainActivity
 
     private static void ChooseSelectionCommand(IMenu menu,string command)
     {
-        var item=MenuItems(menu).Single(i=>i.TitleFormatted?.ToString()==command);
+        var item=MenuItems(menu).Single(i=>i.TitleFormatted?.ToString()==
+            (command=="Delete"?UiLanguage.Key("CommandEditDelete",command):UiLanguage.Text(command)));
         RequireDesktop(item.IsEnabled && menu.PerformIdentifierAction(item.ItemId,0),"The menu command is unavailable: "+command);
     }
 

@@ -31,7 +31,7 @@ internal sealed partial class EditorInstruments
 
     private ListView ScopeList()
     {
-        var list = new ListView(activity) { DividerHeight = 0, ContentDescription = "Oscilloscope channels" };
+        var list = new ListView(activity) { DividerHeight = 0, ContentDescription = UiLanguage.Text("Oscilloscope channels") };
         list.SetBackgroundColor(Color.Rgb(20,29,38));
         list.Adapter = new ScopeAdapter(this, DisplayedTrace, probeTrace != null);
         return list;
@@ -42,9 +42,11 @@ internal sealed partial class EditorInstruments
         var list = ScopeList();
         scope = list;
         var dialog = new AlertDialog.Builder(activity)
-            .SetTitle(probeTrace != null ? "Logic Circuit Oscilloscope" : "Current circuit waveforms")!
-            .SetMessage($"Channels: {DisplayedTrace.Channels.Count} · Last {Capacity} samples")!
-            .SetView(list)!.SetPositiveButton("Close", (_, _) => {})!.Show()!;
+            .SetTitle(probeTrace != null ? UiLanguage.Key("TitleOscilloscope", "Logic Circuit Oscilloscope")
+                : UiLanguage.Text("Current circuit waveforms"))!
+            .SetMessage(string.Format(UiLanguage.Text("Channels: {0} · Last {1} samples"),
+                DisplayedTrace.Channels.Count, Capacity))!
+            .SetView(list)!.SetPositiveButton(UiLanguage.Key("TitleClose", "Close"), (_, _) => {})!.Show()!;
         dialog.DismissEvent += (_, _) => {
             if (ReferenceEquals(scope, list)) { scope = null; probeTrace = null; }
         };

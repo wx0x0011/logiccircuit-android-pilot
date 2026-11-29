@@ -2,7 +2,7 @@
 
 A touch editor and simulator for LogicCircuit `.CircuitProject` files. Open a desktop project on an Android 13+ ARM64 phone, edit its wiring, run its logic, and save a project the desktop application can reopen. The Android app uses native views and a portable C# simulation core derived from LogicCircuit. This is an independent Android port.
 
-The app uses the original English menu names on phones set to any language. You can give your projects, circuits and components names in any language and use the same text in circuit notes.
+Version 0.3 supports all 23 desktop interface languages. In **Tools → Options → Language**, select a language and apply it. Android remembers the choice for this app. Before a language is selected, the interface follows a supported phone language and falls back to English. Project names, circuit labels and notes keep the text you enter.
 
 [User and build guide](docs/user-guide.md)
 

@@ -24,16 +24,16 @@ public sealed partial class MainActivity
         new("SevenSegment","7-Segment","Memory and Displays"),new("LedMatrix","LED Matrix","Memory and Displays"),
         new("GraphicsArray","Graphics Array","Memory and Displays"),new("Sound","Sound","Memory and Displays"),new("TextNote","Text Note","Text Notes")
     };
-    private static string DisplayKind(string? k) => Parts.FirstOrDefault(p=>p.Kind==k)?.Title ?? k ?? "Component";
+    private static string DisplayKind(string? k) => Parts.FirstOrDefault(p=>p.Kind==k) is {} part ? UiLanguage.Text(part.Title) : UiLanguage.Text(k ?? "Component");
 
     private void Palette()
     {
         if(simulation!=null)return;
-        var groups=Parts.GroupBy(p=>p.Group).Select(group=>(group.Key,(Action)(()=>Menu(group.Key,
-            group.Select(p=>(p.Title,(Action)(()=>ChoosePart(p.Kind,null)))).ToList())))).ToList();
+        var groups=Parts.GroupBy(p=>p.Group).Select(group=>(UiLanguage.Text(group.Key),(Action)(()=>Menu(UiLanguage.Text(group.Key),
+            group.Select(p=>(UiLanguage.Text(p.Title),(Action)(()=>ChoosePart(p.Kind,null)))).ToList())))).ToList();
         var sheets=document.Sheets.Where(s=>s.Id!=Sheet.Id).ToArray();
-        if(sheets.Length>0) groups.Add(("Logical Circuits",()=>Menu("Insert Logical Circuit",sheets.Select(s=>(s.Name,(Action)(()=>ChoosePart(null,s.Id)))).ToList())));
-        Menu("Component Library",groups);
+        if(sheets.Length>0) groups.Add((UiLanguage.Text("Logical Circuits"),()=>Menu(UiLanguage.Text("Insert Logical Circuit"),sheets.Select(s=>(s.Name,(Action)(()=>ChoosePart(null,s.Id)))).ToList())));
+        Menu(UiLanguage.Text("Component Library"),groups);
     }
 
     private void ChoosePart(string? kind,Guid? child)
@@ -56,7 +56,10 @@ public sealed partial class MainActivity
         var ids=canvas.SelectedIds.ToArray(); Edit(()=>{foreach(var id in ids) Sheet.Remove(id);});
     }
 
-    private sealed record Field(string Key,string Name,string Default="",string[]? Options=null);
+    private sealed record Field(string Key,string Name,string Default="",string[]? Options=null)
+    {
+        internal string DisplayName => UiLanguage.Text(Name);
+    }
     private static Field Bool(string key,string name,bool value=false) => new(key,name,value?"True":"False",new[]{"False","True"});
     private static Field Side(string value) => new("PinSide","Pin side",value,new[]{"Left","Top","Right","Bottom"});
 
@@ -120,17 +123,17 @@ public sealed partial class MainActivity
     {
         var id=e.Id;
         var options=new List<(string,Action)>();
-        if(e.Kind=="TextNote") options.Add(("Edit Text and Images…",()=>EditRichNote(e)));
-        if(Fields(e).Count>0) options.Add(("Edit Properties…",()=>EditFields(e)));
+        if(e.Kind=="TextNote") options.Add((UiLanguage.Text("Edit Text and Images…"),()=>EditRichNote(e)));
+        if(Fields(e).Count>0) options.Add((UiLanguage.Text("Edit Properties…"),()=>EditFields(e)));
         if(e.Kind=="Memory") {
-            options.Add(("Edit Memory Data…",()=>MemoryEditor(e)));
-            options.Add(("Import Binary Startup Image…",()=>PickMemoryFile(e,true)));
-            options.Add(("Export Binary Image…",()=>PickMemoryFile(e,false)));
+            options.Add((UiLanguage.Text("Edit Memory Data…"),()=>MemoryEditor(e)));
+            options.Add((UiLanguage.Text("Import Binary Startup Image…"),()=>PickMemoryFile(e,true)));
+            options.Add((UiLanguage.Text("Export Binary Image…"),()=>PickMemoryFile(e,false)));
         }
-        if(e.Kind=="Subcircuit" && document.FindSheet(e.DefinitionId) is { } child) options.Add(("Open Logical Circuit",()=>SelectSheet(child)));
-        options.Add(("Rotate Clockwise 90°",()=>Edit(()=>Sheet.Rotate(id))));
-        options.Add(("Move to Coordinates…",()=>EditPosition(e)));
-        options.Add(("Delete Component",()=>Edit(()=>Sheet.Remove(id))));
+        if(e.Kind=="Subcircuit" && document.FindSheet(e.DefinitionId) is { } child) options.Add((UiLanguage.Text("Open Logical Circuit"),()=>SelectSheet(child)));
+        options.Add((UiLanguage.Text("Rotate Clockwise 90°"),()=>Edit(()=>Sheet.Rotate(id))));
+        options.Add((UiLanguage.Text("Move to Coordinates…"),()=>EditPosition(e)));
+        options.Add((UiLanguage.Text("Delete Component"),()=>Edit(()=>Sheet.Remove(id))));
         Menu(e.Label,options);
     }
 
@@ -154,7 +157,7 @@ public sealed partial class MainActivity
     {
         var scroll=new ScrollView(this);
         scroll.AddView(form);
-        var dialog=new AlertDialog.Builder(this).SetTitle(title)!.SetView(scroll)!.SetPositiveButton("Apply",(_,_)=>{})!.SetNegativeButton("Cancel",(_,_)=>{})!.Create()!;
+        var dialog=new AlertDialog.Builder(this).SetTitle(title)!.SetView(scroll)!.SetPositiveButton(UiLanguage.Key("TitleApply", "Apply"),(_,_)=>{})!.SetNegativeButton(UiLanguage.Key("TitleCancel", "Cancel"),(_,_)=>{})!.Create()!;
         dialog.Show();
         if(selectionSettings)
         {
@@ -174,8 +177,8 @@ public sealed partial class MainActivity
     private void EditPosition(CircuitElement e)
     {
         var box=Form();var x=Input(box,"X",e.Position.X.ToString());var y=Input(box,"Y",e.Position.Y.ToString());
-        FormDialog("Component Position",box,()=>{
-            if(!int.TryParse(x.Text,out int gx)||!int.TryParse(y.Text,out int gy))throw new FormatException("Enter whole numbers for grid coordinates.");
+        FormDialog(UiLanguage.Text("Component Position"),box,()=>{
+            if(!int.TryParse(x.Text,out int gx)||!int.TryParse(y.Text,out int gy))throw new FormatException(UiLanguage.Text("Enter whole numbers for grid coordinates."));
             Edit(()=>Sheet.Move(e.Id,new(gx,gy)));
         },selectionSettings:true);
     }
@@ -193,9 +196,10 @@ public sealed partial class MainActivity
                 var items=field.Options.ToList();
                 int position=items.FindIndex(x=>string.Equals(x,initial,StringComparison.OrdinalIgnoreCase));
                 if(position<0){position=items.Count;items.Add(initial);}
-                initial=items[position]; box.AddView(Label(field.Name,13,Muted));
-                var spinner=new Spinner(this){ContentDescription=field.Name};
-                var adapter=new ArrayAdapter<string>(this,global::Android.Resource.Layout.SimpleSpinnerItem,items);
+                initial=items[position]; box.AddView(Label(field.DisplayName,13,Muted));
+                var spinner=new Spinner(this){ContentDescription=field.DisplayName};
+                var captions=items.Select((item,i)=>i<field.Options.Length ? UiLanguage.Text(item) : item).ToArray();
+                var adapter=new ArrayAdapter<string>(this,global::Android.Resource.Layout.SimpleSpinnerItem,captions);
                 adapter.SetDropDownViewResource(global::Android.Resource.Layout.SimpleSpinnerDropDownItem);
                 spinner.Adapter=adapter;spinner.SetSelection(position);
                 box.AddView(spinner,new LinearLayout.LayoutParams(-1,Dp(46)));
@@ -203,7 +207,7 @@ public sealed partial class MainActivity
             }
             else
             {
-                var input=Input(box,field.Name,initial,field.Key is "Label" or "Data");
+                var input=Input(box,field.DisplayName,initial,field.Key is "Label" or "Data");
                 updates.Add((field,initial,()=>input.Text??""));
             }
         }
@@ -220,26 +224,26 @@ public sealed partial class MainActivity
         try {
             var memory=new DeviceMemory(e,editSavedData:true);
             var box=Form();
-            box.AddView(Label($"Addresses: {memory.CellCount:N0} · Bits per address: {memory.DataBitWidth}",14,Muted));
-            var address=Input(box,"Start address (hexadecimal)","0");
-            var values=Input(box,"Consecutive values (hexadecimal, separated by spaces)","",true);
+            box.AddView(Label(FormatUiText("Addresses: {0:N0} · Bits per address: {1}",memory.CellCount,memory.DataBitWidth),14,Muted));
+            var address=Input(box,UiLanguage.Text("Start address (hexadecimal)"),"0");
+            var values=Input(box,UiLanguage.Text("Consecutive values (hexadecimal, separated by spaces)"),"",true);
             bool ram=bool.TryParse(e.Get("Writable"),out bool writable)&&writable;
-            var startup=new CheckBox(this){Text="Load saved data when RAM starts",Checked=e.Get("OnStart")=="Data"};
+            var startup=new CheckBox(this){Text=UiLanguage.Text("Load saved data when RAM starts"),Checked=e.Get("OnStart")=="Data"};
             if(ram)box.AddView(startup);
             uint ParseHex(string s) => uint.Parse(s.StartsWith("0x",StringComparison.OrdinalIgnoreCase)?s.Substring(2):s,NumberStyles.HexNumber,CultureInfo.InvariantCulture);
             void Read(){
                 var start=ParseHex((address.Text??"0").Trim());
-                if(start>=memory.CellCount)throw new ArgumentOutOfRangeException("address","The start address is outside the memory range.");
+                if(start>=memory.CellCount)throw new ArgumentOutOfRangeException("address",UiLanguage.Text("The start address is outside the memory range."));
                 int count=Math.Min(16,memory.CellCount-(int)start);
                 values.Text=string.Join(" ",Enumerable.Range(0,count).Select(i=>memory.Read(start+(uint)i).ToString("X")));
             }
-            var read=ActionButton("Read from Address","Read from Address",()=>{try{Read();}catch(Exception ex){Notify(ex.Message);}});
+            var read=ActionButton(UiLanguage.Text("Read from Address"),UiLanguage.Text("Read from Address"),()=>{try{Read();}catch(Exception ex){Notify(ex.Message);}});
             box.AddView(read);Read();
-            FormDialog("Memory Data",box,()=>{
+            FormDialog(UiLanguage.Text("Memory Data"),box,()=>{
                 var start=ParseHex((address.Text??"").Trim());
                 var cells=(values.Text??"").Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries).Select(ParseHex).ToArray();
-                if(cells.Length==0 || (ulong)start+(ulong)cells.Length>(ulong)memory.CellCount)throw new ArgumentException("Enter at least one value and keep the data within the address range.");
-                if(memory.DataBitWidth<32 && cells.Any(n=>n>=(1u<<memory.DataBitWidth)))throw new ArgumentException("One or more values exceed the data bit width.");
+                if(cells.Length==0 || (ulong)start+(ulong)cells.Length>(ulong)memory.CellCount)throw new ArgumentException(UiLanguage.Text("Enter at least one value and keep the data within the address range."));
+                if(memory.DataBitWidth<32 && cells.Any(n=>n>=(1u<<memory.DataBitWidth)))throw new ArgumentException(UiLanguage.Text("One or more values exceed the data bit width."));
                 for(int i=0;i<cells.Length;i++)memory.SetCell(start+(uint)i,cells[i]);
                 Edit(()=>{
                     Sheet.SetProperty(e.Id,"Data",memory.EncodeData());
@@ -247,6 +251,6 @@ public sealed partial class MainActivity
                     else if(ram && e.Get("OnStart")=="Data")Sheet.SetProperty(e.Id,"OnStart","Zeros");
                 });
             });
-        } catch(Exception ex){Message("Cannot Open Memory Data",ex.Message);}
+        } catch(Exception ex){Message(UiLanguage.Text("Cannot Open Memory Data"),ex.Message);}
     }
 }

@@ -53,13 +53,13 @@ internal sealed class DeviceInteractions(Activity activity) {
         if (mode == "Manual") {
             entry.Text = simulation.ReadSymbol(inputId).Replace("0x","",StringComparison.OrdinalIgnoreCase);
             entry.SelectAll();
-            builder.SetMessage("Enter a hexadecimal value.");
-            builder.SetNegativeButton("Cancel",(_,_)=>{});
-            builder.SetPositiveButton("Apply",(_,_)=>{});
+            builder.SetMessage(UiLanguage.Text("Enter a hexadecimal value."));
+            builder.SetNegativeButton(UiLanguage.Key("TitleCancel", "Cancel"),(_,_)=>{});
+            builder.SetPositiveButton(UiLanguage.Key("TitleApply", "Apply"),(_,_)=>{});
         } else {
-            builder.SetMessage(mode=="ASCII" ? "Type a character or hold down a hardware key. The output returns to zero when you release the key." :
-                "Hold down a hardware key or type a letter or number on the on-screen keyboard. The output uses LogicCircuit desktop key codes.");
-            builder.SetPositiveButton("Done",(_,_)=>{});
+            builder.SetMessage(mode=="ASCII" ? UiLanguage.Text("Type a character or hold down a hardware key. The output returns to zero when you release the key.") :
+                UiLanguage.Text("Hold down a hardware key or type a letter or number on the on-screen keyboard. The output uses LogicCircuit desktop key codes."));
+            builder.SetPositiveButton(UiLanguage.Text("Done"),(_,_)=>{});
         }
         var dialog = builder.Create()!;
         inputDialog = dialog;
@@ -104,7 +104,7 @@ internal sealed class DeviceInteractions(Activity activity) {
                 string raw = (entry.Text ?? "").Trim();
                 if (raw.StartsWith("0x",StringComparison.OrdinalIgnoreCase)) raw = raw[2..];
                 if (!uint.TryParse(raw,NumberStyles.AllowHexSpecifier,CultureInfo.InvariantCulture,out uint value)) {
-                    entry.Error = "Enter 1 to 8 hexadecimal digits."; return;
+                    entry.Error = UiLanguage.Text("Enter 1 to 8 hexadecimal digits."); return;
                 }
                 Send(value);
                 dialog.Dismiss();

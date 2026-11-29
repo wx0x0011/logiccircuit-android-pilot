@@ -19,6 +19,8 @@ public sealed partial class MainActivity
     private FrameLayout projectPanel = null!;
     private View divider = null!, progress = null!;
     private TextView status = null!, sheetCaption = null!, zoomValue = null!, projectTab = null!;
+    private TextView zoomCaption = null!, progressCaption = null!;
+    private string? renderedLanguageTag;
     private ImageButton power = null!;
     private SeekBar zoom = null!;
     private bool projectPaneVisible = true;
@@ -39,6 +41,7 @@ public sealed partial class MainActivity
         foreach (var heading in DesktopHeadings)
         {
             var item = ChromeLabel(heading, heading);
+            item.Tag = "desktop-heading-" + heading;
             item.SetMinWidth(Dp(48));
             var states = new StateListDrawable();
             var highlight = Rectangle(Color.Rgb(204,232,255), Color.Rgb(0,120,215));
@@ -97,11 +100,33 @@ public sealed partial class MainActivity
         veil.SetGravity(GravityFlags.Center);
         veil.SetBackgroundColor(Color.Argb(220, 249, 249, 249));
         veil.AddView(new ProgressBar(this), new LinearLayout.LayoutParams(Dp(34), Dp(34)));
-        veil.AddView(Label("Processing file…", 14, Ink));
+        progressCaption = Label("", 14, Ink);
+        veil.AddView(progressCaption);
         veil.Visibility = ViewStates.Gone;
         progress = veil;
         frame.AddView(veil, new FrameLayout.LayoutParams(-1, -1));
         SetContentView(frame);
+    }
+
+    // Relabel the live controls without replacing the canvas or its current scene.
+    private void RefreshWorkbenchLanguage()
+    {
+        if (canvas == null || zoomCaption == null || renderedLanguageTag == UiLanguage.CurrentTag) return;
+        renderedLanguageTag = UiLanguage.CurrentTag;
+        CloseDesktopMenu();
+        desktopPopup?.Dismiss();
+        foreach (var (heading, item) in menuHeadings)
+            item.Text = item.ContentDescription = UiLanguage.Key("MenuHeader" + heading, heading);
+        divider.ContentDescription = UiLanguage.Text("Resize Project panel");
+        sheetCaption.ContentDescription = UiLanguage.Text("Current circuit");
+        progressCaption.Text = UiLanguage.Text("Processing file…");
+        zoomCaption.Text = UiLanguage.Key("TitleZoom", "Zoom:");
+        zoom.ContentDescription = UiLanguage.Text("Zoom");
+        zoomValue.ContentDescription = UiLanguage.Text("Reset zoom to 100%");
+        power.ContentDescription = UiLanguage.Text("Simulation power");
+        canvas.RefreshLanguage();
+        RefreshLocalizedSidebar();
+        RefreshControls();
     }
 
     private void ShowDesktopMenuByHeading(string heading)
@@ -150,8 +175,8 @@ public sealed partial class MainActivity
         FitPanel(captionHeight);
         panel.AddView(content, new FrameLayout.LayoutParams(-1, -1));
         group.AddView(panel, panelSize);
-        group.AddView(caption, new FrameLayout.LayoutParams(-2, -2, GravityFlags.Top | GravityFlags.Left)
-            { LeftMargin = Dp(2) });
+        group.AddView(caption, new FrameLayout.LayoutParams(-2, -2, GravityFlags.Top | GravityFlags.Start)
+            { MarginStart = Dp(2) });
         caption.LayoutChange += (_, e) =>
         {
             int height = e.Bottom - e.Top;
@@ -220,7 +245,9 @@ public sealed partial class MainActivity
                     int total = owner.workspace.Width - owner.workspace.PaddingLeft - owner.workspace.PaddingRight - handle.Width;
                     if (total > 0)
                     {
-                        owner.preferredProjectFraction = Math.Clamp((initialWidth + ev.RawX - start) / total, .08f, .85f);
+                        float delta = ev.RawX - start;
+                        if (owner.workspace.LayoutDirection == LayoutDirection.Rtl) delta = -delta;
+                        owner.preferredProjectFraction = Math.Clamp((initialWidth + delta) / total, .08f, .85f);
                         owner.ApplyProjectWidth();
                     }
                     return true;
@@ -251,7 +278,8 @@ public sealed partial class MainActivity
         status.SetSingleLine(true);
         status.Ellipsize = global::Android.Text.TextUtils.TruncateAt.End;
         bar.AddView(status, new LinearLayout.LayoutParams(0, -1, 1));
-        bar.AddView(Label("Zoom:", 12, Ink), new LinearLayout.LayoutParams(-2, -1));
+        zoomCaption = Label("", 12, Ink);
+        bar.AddView(zoomCaption, new LinearLayout.LayoutParams(-2, -1));
         zoom = new SeekBar(this) { Max = 290, Progress = 90, ContentDescription = "Zoom" };
         zoom.ProgressChanged += (_, e) => { if (e.FromUser) canvas.SetZoomPercent(e.Progress + 10); };
         bar.AddView(zoom, new LinearLayout.LayoutParams(Dp(100), -1));
@@ -286,22 +314,22 @@ public sealed partial class MainActivity
         string sheetName = VisibleSheet.Name;
         sheetCaption.Text = changed ? sheetName + " *" : sheetName;
         sheetCaption.Ellipsize = changed ? global::Android.Text.TextUtils.TruncateAt.Middle : global::Android.Text.TextUtils.TruncateAt.End;
-        sheetCaption.StateDescription = document.Name + " · " + sheetName + (changed ? " · Unsaved changes" : "");
-        sheetCaption.TooltipText = document.Name + " · " + (running ? "Show running circuit" : "Switch circuit");
+        sheetCaption.StateDescription = document.Name + " · " + sheetName + (changed ? " · " + UiLanguage.Text("Unsaved changes") : "");
+        sheetCaption.TooltipText = document.Name + " · " + (running ? UiLanguage.Text("Show running circuit") : UiLanguage.Text("Switch circuit"));
         power.Selected = running;
-        power.StateDescription = running ? "On" : "Off";
-        power.TooltipText = running ? "Power off" : "Power on";
+        power.StateDescription = running ? UiLanguage.Text("On") : UiLanguage.Text("Off");
+        power.TooltipText = running ? UiLanguage.Text("Power off") : UiLanguage.Text("Power on");
         power.ImageTintList = ColorStateList.ValueOf(running ? Color.Rgb(215,18,24) : Color.Rgb(85,85,85));
         power.Background = Rectangle(running ? Color.Rgb(252,238,238) : Color.Rgb(238,238,238),
             running ? Color.Rgb(211,118,118) : Color.Rgb(160,160,160), 3);
-        status.Text = running ? "Power On" : tool switch
+        status.Text = running ? UiLanguage.Text("Power On") : tool switch
         {
-            CanvasTool.Wire => "Wire · tap a pin or bend",
-            CanvasTool.Marquee => "Select area",
-            CanvasTool.Place when pasting => "Paste · tap the grid",
-            CanvasTool.Place => "Place " + (placingSheet is Guid id ? document.FindSheet(id)?.Name : placingKind),
-            _ when canvas.SelectedIds.Count > 0 => $"{canvas.SelectedIds.Count} selected",
-            _ => "Ready."
+            CanvasTool.Wire => UiLanguage.Text("Wire · tap a pin or bend"),
+            CanvasTool.Marquee => UiLanguage.Text("Select area"),
+            CanvasTool.Place when pasting => UiLanguage.Text("Paste · tap the grid"),
+            CanvasTool.Place => FormatUiText("Place {0}", placingSheet is Guid id ? document.FindSheet(id)?.Name : DisplayKind(placingKind)),
+            _ when canvas.SelectedIds.Count > 0 => FormatUiText("{0} selected", canvas.SelectedIds.Count),
+            _ => UiLanguage.Text("Ready.")
         };
         RefreshRunSidebar();
         if(!running)RefreshDesktopPalette();

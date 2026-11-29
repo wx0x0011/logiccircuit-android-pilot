@@ -31,12 +31,12 @@ public sealed partial class MainActivity
                 if(heading=="Edit")
                 {
                     await ClickMenuRow(rows[8]);
-                    var child=await FindDesktopRows(["Select All","Select All Wires","Select Free Wires","Select Hidden Wires",
+                    var child=await FindDesktopRows(MenuCaptions(BuildDesktopMenu(heading)[8].Children!,["Select All","Select All Wires","Select Free Wires","Select Hidden Wires",
                         "Select Floating Symbols","Select All But Wires","Unselect All Wires","Unselect All But Wires","|",
-                        "Select All Probes","Select All Probes and Connected Wire"]);
-                    var back=WalkDesktopViews(child.Popup).Single(view=>view.ContentDescription=="Back");
+                        "Select All Probes","Select All Probes and Connected Wire"]));
+                    var back=WalkDesktopViews(child.Popup).Single(view=>view.ContentDescription==UiLanguage.Text("Back"));
                     await ClickMenuRow(back);
-                    await FindDesktopRows(expected);
+                    await FindDesktopRows(MenuCaptions(BuildDesktopMenu(heading),expected));
                 }
             }
             finally { CloseDesktopMenu(); }
@@ -54,12 +54,13 @@ public sealed partial class MainActivity
     {
         string?[] commands=["CommandCircuitProject","CommandCircuitCurrent","CommandCircuitNew",null,"CommandCircuitUsage",
             "CommandFind",null,"CommandTruthTable","CommandPower"];
-        int? labelX=null,shortcutRight=null;
-        var activeInk=WalkDesktopViews(rows[^1]).OfType<TextView>().Single(v=>v.Text=="Switch Power").CurrentTextColor;
+        int? labelEdge=null,shortcutEdge=null;
+        var captions=MenuCaptions(BuildDesktopMenu("Circuit"),DesktopMenuReference[2].Rows);
+        var activeInk=WalkDesktopViews(rows[^1]).OfType<TextView>().Single(v=>v.Text==captions[^1]).CurrentTextColor;
         for(int i=0;i<rows.Length;i++)
         {
             if(i==6) continue;
-            string caption=DesktopMenuReference[2].Rows[i];
+            string caption=captions[i];
             var labels=WalkDesktopViews(rows[i]).OfType<TextView>().ToArray();
             var text=labels.Single(v=>v.Tag?.ToString()=="desktop-menu-label" && v.Text==caption);
             bool enabled=i>=7 || simulation==null && (i!=3 || document.Sheets.Count>1);
@@ -67,8 +68,10 @@ public sealed partial class MainActivity
             if(!enabled) RequireDesktop(text.CurrentTextColor!=activeInk || text.Alpha<1 || rows[i].Alpha<1,
                 "The disabled command has no visible color or opacity change: "+caption);
             var origin=new int[2]; text.GetLocationOnScreen(origin);
-            labelX??=origin[0];
-            RequireDesktop(Math.Abs(origin[0]-labelX.Value)<=1 && text.Width>0 && text.Height>0,"The label is misaligned with the icon gutter: "+caption);
+            bool rtl=rows[i].LayoutDirection==LayoutDirection.Rtl;
+            int start=rtl?origin[0]+text.Width:origin[0];
+            labelEdge??=start;
+            RequireDesktop(Math.Abs(start-labelEdge.Value)<=1 && text.Width>0 && text.Height>0,"The label is misaligned with the icon gutter: "+caption);
             var icon=WalkDesktopViews(rows[i]).OfType<ImageView>().Single();
             var gutter=(ViewGroup)icon.Parent!;
             bool verticalRule=Enumerable.Range(0,gutter.ChildCount).Select(gutter.GetChildAt)
@@ -88,9 +91,11 @@ public sealed partial class MainActivity
             else
             {
                 var shortcut=shortcuts.Single(); var position=new int[2]; shortcut.GetLocationOnScreen(position);
-                shortcutRight??=position[0]+shortcut.Width;
-                RequireDesktop(shortcut.Text==key && Math.Abs(position[0]+shortcut.Width-shortcutRight.Value)<=1 &&
-                    origin[0]+text.Width<=position[0]+1,"The shortcut is incorrect or overlaps the label for "+caption);
+                int end=rtl?position[0]:position[0]+shortcut.Width;
+                shortcutEdge??=end;
+                bool separate=rtl?position[0]+shortcut.Width<=origin[0]+1:origin[0]+text.Width<=position[0]+1;
+                RequireDesktop(shortcut.Text==key && Math.Abs(end-shortcutEdge.Value)<=1 && separate,
+                    "The shortcut is incorrect or overlaps the label for "+caption);
             }
         }
     }
@@ -107,9 +112,16 @@ public sealed partial class MainActivity
         var anchor=DesktopControl(heading);
         RevealDesktopControl(anchor);
         RequireDesktop(anchor.PerformClick(),"Could not open the menu "+heading);
-        var result=await FindDesktopRows(expected);
+        var result=await FindDesktopRows(MenuCaptions(BuildDesktopMenu(heading),expected));
         RequireDesktop(anchor.Selected,"The open menu heading is not selected: "+heading);
         return result;
+    }
+
+    private static string[] MenuCaptions(IReadOnlyList<DesktopMenuEntry> entries,string[] expected)
+    {
+        RequireDesktop(entries.Select(e=>e.IsDivider?"|":e.Label).SequenceEqual(expected),
+            "The command order or grouping differs from the desktop menu.");
+        return entries.Select(e=>e.IsDivider?"|":e.DisplayLabel).ToArray();
     }
 
     private async Task<(View Popup,View[] Rows)> FindDesktopRows(string[] expected)
@@ -120,7 +132,7 @@ public sealed partial class MainActivity
             await Task.Delay(25);
             if(navigationPopup is not {IsShowing:true,ContentView:{ } root} || root.Tag?.ToString()!="desktop-menu-popup")continue;
             var rows=WalkDesktopViews(root).Where(view=>(view.Tag?.ToString() is "desktop-menu-row" or "desktop-menu-divider") &&
-                view.ContentDescription!="Back").ToArray();
+                view.ContentDescription!=UiLanguage.Text("Back")).ToArray();
             actual=rows.Select(v=>v.Tag?.ToString()=="desktop-menu-divider"?"|":v.ContentDescription??"").ToArray();
             if(!expected.SequenceEqual(actual) || rows.Any(v=>v.Height==0))continue;
             for(int i=0;i<rows.Length;i++)
@@ -225,7 +237,7 @@ public sealed partial class MainActivity
                 if(!root.HasWindowFocus || root==Window!.DecorView)continue;
                 foreach(var list in WalkDesktopViews(root).OfType<ListView>())
                 {
-                    int index=Enumerable.Range(0,list.Count).FirstOrDefault(i=>list.GetItemAtPosition(i)?.ToString()==label,-1);
+                    int index=Enumerable.Range(0,list.Count).FirstOrDefault(i=>list.GetItemAtPosition(i)?.ToString()==UiLanguage.Text(label),-1);
                     if(index<0)continue;
                     list.SetSelection(index);
                     await WaitForRuntimeLayout(list);

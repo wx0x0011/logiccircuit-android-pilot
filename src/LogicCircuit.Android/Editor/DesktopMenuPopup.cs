@@ -73,6 +73,7 @@ public sealed partial class MainActivity
         private readonly List<(View Row, DesktopMenuEntry? Entry)> enabledRows = [];
         private int desiredWidth;
         private int keyboardRow = -1;
+        private bool RightToLeft => Anchor.LayoutDirection == LayoutDirection.Rtl;
 
         internal DesktopMenuSession(MainActivity owner, View anchor, string heading, IReadOnlyList<DesktopMenuEntry> entries)
         {
@@ -83,7 +84,7 @@ public sealed partial class MainActivity
             root=new MenuKeyFrame(owner, HandleKey)
             {
                 Tag="desktop-menu-popup", Focusable=true, FocusableInTouchMode=true,
-                AccessibilityPaneTitle=heading
+                AccessibilityPaneTitle=UiLanguage.Key("MenuHeader"+heading,heading), LayoutDirection=anchor.LayoutDirection
             };
             var background=new GradientDrawable();
             background.SetColor(Color.Rgb(240,240,240));
@@ -114,7 +115,7 @@ public sealed partial class MainActivity
             keyboardRow=-1;
             desiredWidth=owner.Dp(246);
             if (pages.Count>1)
-                AddRow(new DesktopMenuEntry("‹  "+pages[^2].SelectedChild),true);
+                AddRow(new DesktopMenuEntry((RightToLeft ? "›  " : "‹  ")+DesktopMenuEntry.SubmenuLabel(pages[^2].SelectedChild!)),true);
             foreach (var entry in page.Items)
             {
                 if (entry.IsDivider)
@@ -149,7 +150,8 @@ public sealed partial class MainActivity
             int below=screen.Bottom-where[1]-Anchor.Height;
             int above=where[1]-screen.Top;
             int height=Math.Min(rows.MeasuredHeight+2*border,Math.Max(1,Math.Max(above,below)));
-            int left=Math.Clamp(where[0],screen.Left,Math.Max(screen.Left,screen.Right-width));
+            int preferredLeft=RightToLeft ? where[0]+Anchor.Width-width : where[0];
+            int left=Math.Clamp(preferredLeft,screen.Left,Math.Max(screen.Left,screen.Right-width));
             int offset=left-where[0];
             if (Window.IsShowing) Window.Update(Anchor,offset,0,width,height);
             else
@@ -173,7 +175,8 @@ public sealed partial class MainActivity
         {
             var row=owner.LayoutInflater!.Inflate(Resource.Layout.lc_menu_row,rows,false)!;
             row.Tag="desktop-menu-row";
-            row.ContentDescription=back ? "Back" : entry.Label;
+            string displayLabel = entry.DisplayLabel;
+            row.ContentDescription=back ? UiLanguage.Text("Back") : displayLabel;
             var icon=row.FindViewById<ImageView>(Resource.Id.lc_menu_icon)!;
             var label=row.FindViewById<TextView>(Resource.Id.lc_menu_label)!;
             var keys=row.FindViewById<TextView>(Resource.Id.lc_menu_shortcut)!;
@@ -183,8 +186,11 @@ public sealed partial class MainActivity
             int resource=DesktopMenuIcons.ForCommand(entry.Command);
             if (resource!=0) icon.SetImageResource(resource);
             else icon.Visibility=ViewStates.Invisible;
-            label.Text=entry.Label;
+            label.Text=displayLabel;
+            keys.TextDirection=TextDirection.Ltr;
             keys.Text=entry.Shortcut??"";
+            arrow.TextDirection=TextDirection.Ltr;
+            arrow.Text=RightToLeft ? "‹" : "›";
             keys.SetSingleLine(true);
             arrow.Visibility=entry.Children!=null ? ViewStates.Visible : ViewStates.Invisible;
             row.Enabled=row.Clickable=row.Focusable=entry.Enabled;
@@ -200,7 +206,7 @@ public sealed partial class MainActivity
             }
             rows.AddView(row);
             // The XML reserves 32dp for the glyph, 8dp/6dp for the two text margins and 18dp for an arrow.
-            int ink=(int)Math.Ceiling(label.Paint!.MeasureText(entry.Label)+keys.Paint!.MeasureText(entry.Shortcut??""));
+            int ink=(int)Math.Ceiling(label.Paint!.MeasureText(displayLabel)+keys.Paint!.MeasureText(entry.Shortcut??""));
             desiredWidth=Math.Max(desiredWidth,owner.Dp(66)+ink+2);
         }
 
@@ -218,7 +224,7 @@ public sealed partial class MainActivity
             {
                 owner.CloseDesktopMenu();
                 try { execute(); }
-                catch(Exception ex) { owner.Message(heading,ex.Message); }
+                catch(Exception ex) { owner.Message(UiLanguage.Key("MenuHeader"+heading,heading),ex.Message); }
             }
         }
 
@@ -250,6 +256,7 @@ public sealed partial class MainActivity
         {
             if (owner.TryDesktopShortcut(e)) return true;
             var code=e.KeyCode;
+            if (RightToLeft) code=code switch { Keycode.DpadLeft=>Keycode.DpadRight, Keycode.DpadRight=>Keycode.DpadLeft, _=>code };
             if (code is not (Keycode.DpadUp or Keycode.DpadDown or Keycode.DpadLeft or Keycode.DpadRight or
                 Keycode.Enter or Keycode.NumpadEnter or Keycode.DpadCenter or Keycode.Escape or Keycode.Del or
                 Keycode.MoveHome or Keycode.MoveEnd or Keycode.Tab)) return false;

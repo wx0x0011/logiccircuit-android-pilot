@@ -7,14 +7,16 @@
     <SupportedOSPlatformVersion>33.0</SupportedOSPlatformVersion>
     <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
     <ApplicationId>org.rui.logiccircuit.corepilot</ApplicationId>
-    <ApplicationVersion>9</ApplicationVersion>
-    <ApplicationDisplayVersion>0.2.7</ApplicationDisplayVersion>
+    <ApplicationVersion>11</ApplicationVersion>
+    <ApplicationDisplayVersion>0.3</ApplicationDisplayVersion>
     <AndroidManifest>Properties/AndroidManifest.xml</AndroidManifest>
     <AndroidPackageFormats>apk</AndroidPackageFormats>
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../LogicCircuit.Core/LogicCircuit.Core.csproj" />
+    <EmbeddedResource Include="Localization/DesktopTranslations.json" LogicalName="LogicCircuit.Localization.Desktop.json" />
+    <EmbeddedResource Include="Localization/AndroidTranslations.json" LogicalName="LogicCircuit.Localization.Android.json" />
   </ItemGroup>
   <PropertyGroup>
     <RegressionDirectory>../../tests/LogicCircuit.Core.Checks</RegressionDirectory>

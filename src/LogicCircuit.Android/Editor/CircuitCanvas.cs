@@ -63,7 +63,7 @@ public sealed partial class CircuitCanvas : View
         view.ZoomChanged+=percent=>ZoomPercentChanged?.Invoke(percent);
         Clickable = true;
         Focusable = true;
-        ContentDescription = "Circuit canvas";
+        ContentDescription = UiLanguage.Text("Circuit canvas");
         paint.StrokeCap = Paint.Cap.Round;
         paint.StrokeJoin = Paint.Join.Round;
     }
@@ -165,8 +165,23 @@ public sealed partial class CircuitCanvas : View
         if (changed || instanceChanged) SelectedId = null;
         else if (selection.Count > 0)
             SetSelection(symbols.Select(s => s.Element.Id).Concat(wires.Select(w => w.Id)).Where(selection.Contains));
-        ContentDescription = $"Circuit canvas, {sheet.Name}. Components: {symbols.Length}. Wire segments: {wires.Length}.";
+        DescribeSheet(sheet);
         if (changed || frameRun) FitAutomatic(simulation!=null);
+        Invalidate();
+    }
+
+    private void DescribeSheet(CircuitSheet? sheet)
+    {
+        ContentDescription = sheet == null
+            ? UiLanguage.Text("Circuit canvas")
+            : string.Format(UiLanguage.Text("Circuit canvas, {0}. Components: {1}. Wire segments: {2}."),
+                sheet.Name, symbols.Length, wires.Length);
+    }
+
+    internal void RefreshLanguage()
+    {
+        ReleaseNotes();
+        DescribeSheet(sheetId is Guid id ? currentDocument?.FindSheet(id) : null);
         Invalidate();
     }
 

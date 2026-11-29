@@ -24,7 +24,7 @@ public sealed partial class MainActivity
         strip.AddView(tools);
         form.AddView(strip, new LinearLayout.LayoutParams(-1, -2));
         var edit = new EditText(this) {
-            ContentDescription = "Rich text note body",
+            ContentDescription = UiLanguage.Text("Rich text note body"),
             InputType = InputTypes.ClassText | InputTypes.TextFlagMultiLine | InputTypes.TextFlagCapSentences,
             Gravity = GravityFlags.Top | GravityFlags.Start, TextSize = 16
         };
@@ -35,7 +35,7 @@ public sealed partial class MainActivity
         edit.SetMaxLines(10);
         form.AddView(edit, new LinearLayout.LayoutParams(-1, -2));
         try { RichNoteSpans.Load(edit, e.NoteContent()); }
-        catch (Exception ex) { Message("Could not open note", ex.Message); return; }
+        catch (Exception ex) { Message(UiLanguage.Text("Could not open note"), ex.Message); return; }
         bool dirty = false;
         edit.TextChanged += (_,_) => dirty = true;
         int savedStart = 0, savedEnd = 0;
@@ -68,46 +68,59 @@ public sealed partial class MainActivity
                     if (b < length) b++;
                 }
             }
-            if (b == a) { Notify(paragraph ? "Enter a paragraph first." : "Touch and hold to select the text you want to format."); return; }
+            if (b == a)
+            {
+                Notify(paragraph ? UiLanguage.Text("Enter a paragraph first.")
+                    : UiLanguage.Text("Touch and hold to select the text you want to format."));
+                return;
+            }
             format(text, a, b);
             dirty = true;
             edit.Invalidate();
         }
 
-        Button("Bold","Toggle bold for selected text",()=>Apply((t,a,b)=>ToggleTypeface(t,a,b,TypefaceStyle.Bold)));
-        Button("Italic","Toggle italic for selected text",()=>Apply((t,a,b)=>ToggleTypeface(t,a,b,TypefaceStyle.Italic)));
-        Button("Underline","Toggle underline for selected text",()=>Apply((t,a,b)=>{
+        Button(UiLanguage.Key("CommandEditBold", "Bold"),UiLanguage.Text("Toggle bold for selected text"),()=>Apply((t,a,b)=>ToggleTypeface(t,a,b,TypefaceStyle.Bold)));
+        Button(UiLanguage.Key("CommandEditItalic", "Italic"),UiLanguage.Text("Toggle italic for selected text"),()=>Apply((t,a,b)=>ToggleTypeface(t,a,b,TypefaceStyle.Italic)));
+        Button(UiLanguage.Key("CommandEditUnderline", "Underline"),UiLanguage.Text("Toggle underline for selected text"),()=>Apply((t,a,b)=>{
             var spans = Spans<UnderlineSpan>(t,a,b);
             bool clear = Covers(t,spans,a,b);
             Rewrite(t,spans,a,b,x=>new UnderlineSpan());
             if (!clear) t.SetSpan(new UnderlineSpan(),a,b,SpanTypes.ExclusiveExclusive);
         }));
-        Button("Font size","Set font size for selected text",()=>Menu("Choose font size", new[]{10,12,14,16,18,20,24,28,32,40,48,64}
+        Button(UiLanguage.Key("ToolTipFontSize", "Font size"),UiLanguage.Text("Set font size for selected text"),()=>Menu(UiLanguage.Text("Choose font size"), new[]{10,12,14,16,18,20,24,28,32,40,48,64}
             .Select(size=>(size.ToString(),(Action)(()=>Apply((t,a,b)=>{
                 Rewrite(t,Spans<AbsoluteSizeSpan>(t,a,b),a,b,x=>new AbsoluteSizeSpan(x.Size,x.Dip));
                 Rewrite(t,Spans<RelativeSizeSpan>(t,a,b),a,b,x=>new RelativeSizeSpan(x.SizeChange));
                 t.SetSpan(new AbsoluteSizeSpan(size,true),a,b,SpanTypes.ExclusiveExclusive);
             })))).ToList()));
-        var colors = new (string Name,string Value)[] { ("Black","#000000"),("Gray","#60646C"),("White","#FFFFFF"),
-            ("Red","#C62828"),("Orange","#BF5700"),("Green","#177245"),("Blue","#1857B6"),("Purple","#713B9B") };
-        Button("Color","Set color for selected text",()=>Menu("Text color",colors.Select(item=>(item.Name,(Action)(()=>Apply((t,a,b)=>{
+        var colors = new (string Name,string Value)[] {
+            (UiLanguage.Text("Black"),"#000000"), (UiLanguage.Text("Gray"),"#60646C"),
+            (UiLanguage.Text("White"),"#FFFFFF"), (UiLanguage.Text("Red"),"#C62828"),
+            (UiLanguage.Text("Orange"),"#BF5700"), (UiLanguage.Text("Green"),"#177245"),
+            (UiLanguage.Text("Blue"),"#1857B6"), (UiLanguage.Text("Purple"),"#713B9B")
+        };
+        Button(UiLanguage.Text("Color"),UiLanguage.Text("Set color for selected text"),()=>Menu(UiLanguage.Key("ToolTipFontColor", "Text color"),colors.Select(item=>(item.Name,(Action)(()=>Apply((t,a,b)=>{
             Rewrite(t,Spans<ForegroundColorSpan>(t,a,b),a,b,x=>new ForegroundColorSpan(new Color(x.ForegroundColor)));
             t.SetSpan(new ForegroundColorSpan(Color.ParseColor(item.Value)),a,b,SpanTypes.ExclusiveExclusive);
         })))).ToList()));
-        var alignments = new[]{("Align left",Layout.Alignment.AlignNormal!),("Center",Layout.Alignment.AlignCenter!),("Align right",Layout.Alignment.AlignOpposite!)};
-        Button("Paragraph","Set paragraph alignment",()=>Menu("Paragraph alignment",alignments.Select(item=>(item.Item1,(Action)(()=>Apply((t,a,b)=>{
+        var alignments = new[]{
+            (UiLanguage.Key("CommandEditAlignLeft", "Align left"), Layout.Alignment.AlignNormal!),
+            (UiLanguage.Key("CommandEditAlignCenter", "Center"), Layout.Alignment.AlignCenter!),
+            (UiLanguage.Key("CommandEditAlignRight", "Align right"), Layout.Alignment.AlignOpposite!)
+        };
+        Button(UiLanguage.Text("Paragraph"),UiLanguage.Text("Set paragraph alignment"),()=>Menu(UiLanguage.Text("Paragraph alignment"),alignments.Select(item=>(item.Item1,(Action)(()=>Apply((t,a,b)=>{
             Rewrite(t,Spans<AlignmentSpanStandard>(t,a,b),a,b,x=>new AlignmentSpanStandard(x.Alignment!), SpanTypes.Paragraph);
             t.SetSpan(new AlignmentSpanStandard(item.Item2),a,b,SpanTypes.Paragraph);
         },true)))).ToList()));
-        Button("Insert image","Insert image from device",()=>{
+        Button(UiLanguage.Text("Insert image"),UiLanguage.Text("Insert image from device"),()=>{
             var pick = new Intent(Intent.ActionOpenDocument);
             pick.AddCategory(Intent.CategoryOpenable);
             pick.SetType("image/*");
             StartActivityForResult(pick,PickRichNoteImage);
         });
 
-        var dialog = new AlertDialog.Builder(this).SetTitle("Edit Rich Text Note")!.SetView(form)!
-            .SetNegativeButton("Cancel",(_,_)=>{})!.SetPositiveButton("Save",(_,_)=>{})!.Create()!;
+        var dialog = new AlertDialog.Builder(this).SetTitle(UiLanguage.Text("Edit Rich Text Note"))!.SetView(form)!
+            .SetNegativeButton(UiLanguage.Key("TitleCancel", "Cancel"),(_,_)=>{})!.SetPositiveButton(UiLanguage.Key("CommandFileSave", "Save"),(_,_)=>{})!.Create()!;
         Action<byte[]> sink = bytes => {
             int length = edit.EditableText!.Length();
             edit.SetSelection(Math.Min(savedStart,length), Math.Min(savedEnd,length));
@@ -129,7 +142,7 @@ public sealed partial class MainActivity
                 }
                 dialog.Dismiss();
             }
-            catch (Exception ex) { Message("Could not save note",ex.Message); }
+            catch (Exception ex) { Message(UiLanguage.Text("Could not save note"),ex.Message); }
         };
     }
 
@@ -180,21 +193,21 @@ public sealed partial class MainActivity
         if (sink == null) return;
         try
         {
-            using var stream = ContentResolver!.OpenInputStream(uri) ?? throw new IOException("Could not open the image.");
+            using var stream = ContentResolver!.OpenInputStream(uri) ?? throw new IOException(UiLanguage.Text("Could not open the image."));
             using var bytes = new MemoryStream();
             byte[] buffer = new byte[65536];
             int n;
             while ((n = await stream.ReadAsync(buffer)) > 0)
             {
-                if(bytes.Length + n > 16 * 1024 * 1024) throw new IOException("Each image in a note must be 16 MiB or smaller.");
+                if(bytes.Length + n > 16 * 1024 * 1024) throw new IOException(UiLanguage.Text("Each image in a note must be 16 MiB or smaller."));
                 await bytes.WriteAsync(buffer.AsMemory(0,n));
             }
             var data = bytes.ToArray();
-            if(data.Length<8) throw new InvalidDataException("The image file is incomplete.");
+            if(data.Length<8) throw new InvalidDataException(UiLanguage.Text("The image file is incomplete."));
             if (!IsNoteImageFormat(data)) data = await Task.Run(()=>AsNotePng(data));
             if (sink == insertNoteImage) sink(data);
         }
-        catch(Exception ex) { Message("Could not insert image",ex.Message); }
+        catch(Exception ex) { Message(UiLanguage.Text("Could not insert image"),ex.Message); }
     }
 
     private static bool IsNoteImageFormat(byte[] d) =>
@@ -207,13 +220,13 @@ public sealed partial class MainActivity
     {
         using var bounds = new BitmapFactory.Options { InJustDecodeBounds = true };
         BitmapFactory.DecodeByteArray(raw,0,raw.Length,bounds);
-        if(bounds.OutWidth<=0 || bounds.OutHeight<=0) throw new InvalidDataException("This device could not decode the image.");
+        if(bounds.OutWidth<=0 || bounds.OutHeight<=0) throw new InvalidDataException(UiLanguage.Text("This device could not decode the image."));
         int sample=1;
         while(Math.Max(bounds.OutWidth,bounds.OutHeight)/sample>2048) sample*=2;
         using var options = new BitmapFactory.Options { InSampleSize = sample };
-        using var bitmap=BitmapFactory.DecodeByteArray(raw,0,raw.Length,options) ?? throw new IOException("Could not decode the image.");
+        using var bitmap=BitmapFactory.DecodeByteArray(raw,0,raw.Length,options) ?? throw new IOException(UiLanguage.Text("Could not decode the image."));
         using var png=new MemoryStream();
-        if(!bitmap.Compress(Bitmap.CompressFormat.Png!,100,png)) throw new IOException("Could not encode the image as PNG.");
+        if(!bitmap.Compress(Bitmap.CompressFormat.Png!,100,png)) throw new IOException(UiLanguage.Text("Could not encode the image as PNG."));
         return png.ToArray();
     }
 }

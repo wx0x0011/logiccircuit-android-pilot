@@ -15,7 +15,7 @@ namespace LogicCircuit.AndroidPilot;
     MainLauncher = false,
     Exported = false,
     Theme = "@android:style/Theme.Material.NoActionBar")]
-public sealed class CoreChecksActivity : EnglishActivity
+public sealed class CoreChecksActivity : LocalizedActivity
 {
     private readonly HalfAdderSession session = new();
     private ToggleButton inputA = null!;
@@ -33,10 +33,11 @@ public sealed class CoreChecksActivity : EnglishActivity
         scroll.AddView(body);
         SetContentView(scroll);
 
-        AddText(body, "LogicCircuit · Core Checks", 24);
+        Title = UiLanguage.Text("LogicCircuit · Core Checks");
+        AddText(body, Title!, 24);
         AddText(body,
-            "Toggle inputs A and B to test the desktop logic engine.\n" +
-            "Return to the workspace to edit and save circuits.", 16);
+            UiLanguage.Text("Toggle inputs A and B to test the desktop logic engine.") + "\n" +
+            UiLanguage.Text("Return to the workspace to edit and save circuits."), 16);
 
         var inputs = new LinearLayout(this) { Orientation = Orientation.Horizontal };
         inputA = MakeInput("A", savedInstanceState?.GetBoolean("input-a") ?? false);
@@ -52,11 +53,11 @@ public sealed class CoreChecksActivity : EnglishActivity
         inputA.CheckedChange += (_, _) => EvaluateInputs();
         inputB.CheckedChange += (_, _) => EvaluateInputs();
 
-        AddText(body, "Sum S = A XOR B\nCarry C = A AND B\nTogether, the bits C S give the binary sum A + B.", 17);
-        var run = new Button(this) { Text = "Run Core Checks Again" };
+        AddText(body, UiLanguage.Text("Sum S = A XOR B\nCarry C = A AND B\nTogether, the bits C S give the binary sum A + B."), 17);
+        var run = new Button(this) { Text = UiLanguage.Text("Run Core Checks Again") };
         body.AddView(run, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Dp(56)));
 #if DEBUG
-        var desktop = new Button(this) { Text = "Check Workspace in a Separate Window" };
+        var desktop = new Button(this) { Text = UiLanguage.Text("Check Workspace in a Separate Window") };
         body.AddView(desktop);
         var desktopResult = AddText(body, "", 14);
         desktopResult.SetTextIsSelectable(true);
@@ -67,11 +68,11 @@ public sealed class CoreChecksActivity : EnglishActivity
             finally { desktop.Enabled = true; }
         };
 #endif
-        checks = AddText(body, "Checks have not run yet.", 14);
+        checks = AddText(body, UiLanguage.Text("Checks have not run yet."), 14);
         checks.SetTextIsSelectable(true);
         run.Click += async (_, _) => await RunChecksAsync(run);
 
-        AddText(body, "Unofficial port of LogicCircuit. Original project by LogicCircuit.org.\nDesktop source revision aec3418d.", 12);
+        AddText(body, UiLanguage.Text("Unofficial port of LogicCircuit. Original project by LogicCircuit.org.\nDesktop source revision aec3418d."), 12);
         EvaluateInputs();
         _ = RunChecksAsync(run);
     }
@@ -88,7 +89,7 @@ public sealed class CoreChecksActivity : EnglishActivity
         TextOn = $"{label} = 1",
         TextOff = $"{label} = 0",
         Checked = value,
-        ContentDescription = $"Toggle input {label}"
+        ContentDescription = string.Format(UiLanguage.Text("Toggle input {0}"),label)
     };
 
     private void EvaluateInputs()
@@ -96,11 +97,11 @@ public sealed class CoreChecksActivity : EnglishActivity
         try
         {
             var result = session.SetInputs(inputA.Checked, inputB.Checked);
-            output.Text = $"Sum S = {(result.Sum ? 1 : 0)}\nCarry C = {(result.Carry ? 1 : 0)}";
+            output.Text = string.Format(UiLanguage.Text("Sum S = {0}\nCarry C = {1}"),result.Sum ? 1 : 0,result.Carry ? 1 : 0);
         }
         catch (Exception exception)
         {
-            output.Text = $"Calculation failed: {exception.Message}";
+            output.Text = string.Format(UiLanguage.Text("Calculation failed: {0}"),exception.Message);
         }
     }
 
@@ -108,15 +109,16 @@ public sealed class CoreChecksActivity : EnglishActivity
     {
         if (!run.Enabled) return;
         run.Enabled = false;
-        checks.Text = "Running core checks…";
+        checks.Text = UiLanguage.Text("Running core checks…");
         try
         {
-            var language = Resources?.Configuration?.Locales?.Get(0)?.Language;
+            var language = UiLanguage.Match(Resources?.Configuration?.Locales?.ToLanguageTags());
             var cancel = GetString(global::Android.Resource.String.Cancel);
             var results = new List<CoreCheckResult>
             {
-                new("English Android resources", language == "en" && cancel == "Cancel",
-                    $"Activity language = {language}, native Cancel label = {cancel}")
+                new("Android interface language", language == UiLanguage.CurrentTag &&
+                    UiLanguage.CurrentTag == UiLanguage.Tags[UiLanguage.Index(this)] && !string.IsNullOrWhiteSpace(cancel),
+                    string.Format(UiLanguage.Text("Interface language: {0}. Native Cancel button: {1}."),language,cancel))
             };
             results.AddRange(await Task.Run(CoreChecks.Run));
             if (IsFinishing || IsDestroyed) return;
@@ -126,23 +128,23 @@ public sealed class CoreChecksActivity : EnglishActivity
             int suitesPassed = 0;
             foreach (var suite in RegressionSuites.All)
             {
-                checks.Text = report + "Running: " + suite.Name;
+                checks.Text = report + string.Format(UiLanguage.Text("Running: {0}"),UiLanguage.Text(suite.Name));
                 var error = await Task.Run(() =>
                 {
                     try { suite.Run(); return (string?)null; }
                     catch (Exception ex) { return ex.GetBaseException().Message; }
                 });
                 if (IsFinishing || IsDestroyed) return;
-                if (error == null) { suitesPassed++; report.AppendLine("PASS · " + suite.Name); }
-                else report.AppendLine("FAIL · " + suite.Name + " · " + error);
+                if (error == null) { suitesPassed++; report.AppendLine("PASS · " + UiLanguage.Text(suite.Name)); }
+                else report.AppendLine("FAIL · " + UiLanguage.Text(suite.Name) + " · " + error);
             }
-            report.Insert(0, $"Regression suites: {suitesPassed}/{RegressionSuites.All.Length} passed\n");
+            report.Insert(0,string.Format(UiLanguage.Text("Regression suites: {0}/{1} passed"),suitesPassed,RegressionSuites.All.Length)+"\n");
             report.AppendLine();
-            checks.Text = report + "Checking Android document save and reopen…";
+            checks.Text = report + UiLanguage.Text("Checking Android document save and reopen…");
             report.AppendLine(await Task.Run(() => EditorDocumentChecks.Run(ContentResolver!)));
             if (IsFinishing || IsDestroyed) return;
 
-            checks.Text = report + "Checking touch gestures and native views…";
+            checks.Text = report + UiLanguage.Text("Checking touch gestures and native views…");
             await Task.Yield();
             if (IsFinishing || IsDestroyed) return;
             report.AppendLine(CircuitCanvas.RunGestureChecks(this));
@@ -150,21 +152,21 @@ public sealed class CoreChecksActivity : EnglishActivity
             try
             {
                 RichNoteSpans.Verify(this);
-                report.AppendLine("PASS · Rich text round-trip for styles, paragraphs, and embedded images");
+                report.AppendLine("PASS · "+UiLanguage.Text("Rich text round-trip for styles, paragraphs, and embedded images"));
             }
             catch (Exception ex)
             {
-                report.AppendLine("FAIL · Rich text round-trip for styles, paragraphs, and embedded images · " + ex.Message);
+                report.AppendLine("FAIL · "+UiLanguage.Text("Rich text round-trip for styles, paragraphs, and embedded images")+" · " + ex.Message);
             }
             report.AppendLine();
 #endif
             report.Append(string.Join("\n\n", results.Select(result =>
-                $"{(result.Passed ? "PASS" : "FAIL")} · {result.Name}\n{result.Detail}")));
-            checks.Text = $"Core checks: {passed}/{results.Count} passed\n\n" + report;
+                $"{(result.Passed ? "PASS" : "FAIL")} · {UiLanguage.Text(result.Name)}\n{UiLanguage.Text(result.Detail)}")));
+            checks.Text = string.Format(UiLanguage.Text("Core checks: {0}/{1} passed"),passed,results.Count)+"\n\n"+report;
         }
         catch (Exception ex)
         {
-            if (!IsFinishing && !IsDestroyed) checks.Text = "Checks stopped before completion: " + ex.Message;
+            if (!IsFinishing && !IsDestroyed) checks.Text = string.Format(UiLanguage.Text("Checks stopped before completion: {0}"),ex.Message);
         }
         finally
         {
